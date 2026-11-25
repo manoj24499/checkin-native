@@ -205,6 +205,8 @@ const styles = StyleSheet.create({
     top: 0,
     bottom: 0,
     left: 0,
+    // Pill-shaped so its leading edge curves around the round knob instead of showing a square box behind it.
+    borderRadius: TRACK_HEIGHT / 2,
     backgroundColor: "rgba(239,108,0,0.25)",
   },
   labelWrap: {

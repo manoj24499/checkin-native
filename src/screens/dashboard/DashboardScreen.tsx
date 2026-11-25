@@ -394,6 +394,9 @@ export function DashboardScreen() {
       </Rise>
       <ScrollView
         ref={scrollRef}
+        // flex: 1 keeps the scroller inside the screen (under the fixed header); without it the scroller grew to
+        // its full content height, so its bottom padding sat off-screen and the last card stayed under the tab bar.
+        style={styles.scroll}
         contentContainerStyle={[styles.scrollContent, { paddingBottom: spacing.lg + tabClearance }]}
         showsVerticalScrollIndicator={false}
         refreshControl={
@@ -572,6 +575,7 @@ export function DashboardScreen() {
 
 const styles = StyleSheet.create({
   screenContent: { padding: 0 },
+  scroll: { flex: 1 },
   scrollContent: { flexGrow: 1, paddingHorizontal: spacing.gutter, paddingTop: spacing.sm, gap: spacing.md },
   fixedHeader: { paddingHorizontal: spacing.gutter, paddingTop: 12, paddingBottom: spacing.sm },
   headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
