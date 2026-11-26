@@ -139,6 +139,8 @@ checkin-native/
 ├─ .env / .env.example     EXPO_PUBLIC_API_URL (backend URL)
 ├─ google-services.json    Firebase config (Android push)
 ├─ DESIGN_KIT.md           UI design system rules
+├─ AGENTS.md / CLAUDE.md   Notes for AI coding tools only (CLAUDE.md just includes AGENTS.md). Not used by the app
+├─ .claude/settings.json   Claude Code setting: enables the official "expo" plugin. Not used by the app
 ├─ android/                Generated native Android project (expo prebuild) — git-ignored
 ├─ assets/                 App icon, splash, adaptive icons, favicon
 └─ src/
@@ -516,6 +518,223 @@ Only active when the organization enables it (`offlineCheckInEnabled` in `/api/k
 | `requests/OvertimeRequestSheet.tsx` | Overtime after shift end (night shift aware) | `/api/mobile/me/overtime` |
 | `requests/MeetingSheet.tsx` | Meeting outside shift hours | `/api/mobile/me/meetings` |
 
+### 17.1 Screen details — auth, check-in, dashboard, history
+
+Every file below was read in full. All paths are under `src/screens/`. These screens show errors only as a `Banner`, field
+error text, an `IssueDialog` or an `ErrorView` — there are **no `Alert.alert`, `console.log` or `console.warn` calls**, so a
+silent failure leaves nothing in the Metro log either.
+
+**Shared auth pieces (not routes)**
+- `auth/AuthDecor.tsx`: decoration only (`WaveLayers`, `BreathRings`) used by Login. No logic.
+- `auth/AuthField.tsx`: `AuthField` (labelled input, red border + text when `error` is set), `Caps`, `HeaderIconButton`,
+  `InkHeader`, shared styles. Focus colour `#FF9A3D`.
+- `auth/PinParts.tsx`: `PinDotsField` (dots over a hidden number-pad input), `PinSlots` (6–10 boxes; on the confirm step a
+  wrong digit turns red), `Caret`, `PopDot`, `CheckBadge`, `Banner` (only the error tone is announced to screen readers).
+
+**`auth/WelcomeScreen.tsx`** — route `Welcome` (first screen when signed out)
+- Buttons: Sign in → `Login`, Forgot PIN? → `ResetPin`, "First time here? Set up your PIN" → `SetupPin`.
+- Clock ticks every 1 s and is **hard-coded to IST (UTC+5:30)** whatever the phone's time zone (lines ~400–402, label "· IST").
+- Pure animation otherwise (390×844 design stage scaled to the screen).
+
+**`auth/LoginScreen.tsx`** — route `Login` (params `notice`, `organizationCode`, `employeeCode`)
+- Calls `useAuth().login(org, employeeCode.toUpperCase(), pin)`. Org code is saved to `settingsStore.lastOrganizationCode`
+  only after a successful login (default from `env.defaultOrganizationCode`).
+- Button enabled when org ≠ empty, employee code ≥ 4 chars, PIN ≥ 4 digits (line 64).
+- Field errors: "Organization code is required", "Employee code is required", "PIN is required", "PIN is too short".
+- Server answers `code: "PIN_CHANGE_REQUIRED"` → goes to `SetupPin` with the typed PIN as `tempPin`.
+  Any other error → banner with the server message or "Invalid organization code, employee code, or PIN.".
+- ⚠ The hint says "6 to 10 digits" (line 223) but validation accepts 4+ (lines 64, 203).
+
+**`auth/SetupPinScreen.tsx`** — route `SetupPin` (params `organizationCode`, `employeeCode`, `tempPin`)
+- Steps: **identity** (org, employee code, temporary PIN) → **choose** (counter "n / 10 · min 6") → **confirm**.
+- Rules checked on the phone (lines 102–112): 6–10 digits; not all the same digit; not a straight run of 4+
+  (`0123…`/`9876…`); not equal to the temporary PIN. Confirm banner: "PINs don't match — check the red digit" / "PINs match".
+- `authService.setInitialPin(...)` → on success resets to `Login` with notice "PIN set. Sign in with your new PIN.".
+  Failure: server message or "Couldn't set your PIN. Please try again.".
+
+**`auth/ResetPinScreen.tsx`** — route `ResetPin`
+- Step **code**: org, employee code, admin reset code (`/^\d{4,10}$/`, "Digits only"). Hint: the admin creates it from
+  Employees › Reset PIN. `authService.verifyPinResetCode` → `resetToken` + name. Error: "That reset code didn't work. Check it and try again."
+- Step **pin**: "Code accepted, {name}." New PIN 6–10 digits ("PIN must be 6-10 digits"), confirm ("PINs don't match").
+  `authService.completePinReset({resetToken, newPin})` → `Login` with "PIN updated. Sign in with your new PIN.".
+  Error: "Couldn't set your PIN. Please try again.".
+- ⚠ Only 6 boxes are drawn for the reset code, but 4–10 digits are accepted.
+
+**`auth/FaceEnrollmentScreen.tsx`** — shown by `RootNavigator` (blocking) when the profile has face verification
+not enrolled and the employee is not exempt. The screen never navigates itself; RootNavigator swaps it after `refreshProfile()`.
+- Flow: Take selfie (`PhotoCaptureView`, camera permission handled there) → `useFaceEnroll().mutateAsync("data:image/jpeg;base64,…")`.
+- Status chip: Checking / Rejected / Service offline / Photo taken / Ready.
+- Fallback errors: "That photo was rejected. Please try again with a clear, front-facing photo." and
+  "Couldn't reach the face-verification service. Please try again shortly.". "Try again with this photo" appears only
+  for the service-offline case.
+- Links: "An admin fixed this? Check again" (re-reads the profile) and "Not you? Log out".
+- ⚠ `checkAgain` has an empty `catch {}` (lines 139–141) — a failing profile refresh shows nothing.
+- ⚠ `refreshProfile()` after a successful enrollment is in the same `try` (line 151): if only the refresh fails, the user
+  sees "Service offline" although the enrollment was saved. Tip toggles are decorative.
+
+**`auth/BiometricLockScreen.tsx`** — overlay (props `onRetry`, `detail`), not a stack route
+- Texts: "App locked" / "Locked" / "Unlock with Face ID / fingerprint to continue." and "Reason: {detail}".
+- Hold the ring for **800 ms** (`HOLD_MS`) or press "Try again" → `onRetry` (which opens the system biometric prompt).
+  This file calls no biometric API itself; see § 14 / `services/biometrics.ts`.
+
+**`checkin/CheckInOutScreen.tsx`** — bottom tab `CheckIn`. Action = CHECK_OUT if checked in, otherwise CHECK_IN (line 310)
+- Screen states, in order: saved-offline confirmation ("Pending sync") → "Checking today's status…" / `ErrorView` →
+  "You're checked out" (already in and out today) → "You're on leave today" (approved leave, check-in disabled) → the form.
+- Form parts and when they show:
+  | Part | Shows when |
+  |---|---|
+  | "You're offline" banner | no connection |
+  | Office / Field work picker | FIELD employee, check-in |
+  | Home / Office picker | WFH employee, check-in |
+  | Pause badge ("Paused — on requested permission" / "… outside your work area") | session paused |
+  | Geofence panel ("Locating…", "At the office", "At home", "Not at either", "Inside range", "Outside range" …) | check-in with a geofence target |
+  | Presence photo | always for check-in; check-out only if `checkOutPhotoRequired` |
+  | Overtime summary + photo | check-out while overtime is active |
+  | Odometer (digits and `.`, max 9 chars, ≥ 0) | FIELD employee on a field day |
+  | PIN boxes / fingerprint | always |
+  | Slide-to-confirm track | always; locked with "Take your photo to unlock", "Enter your PIN to unlock", "Enter the km reading to unlock", "Getting your location…", "Out of range", "Location needed to unlock" |
+- Unlock rule (lines 341–349): PIN ≥ 4 digits (or a saved fingerprint PIN), photo if required, odometer if required, and
+  location OK. Online: `withinRadius === true` when a geofence applies. Offline: not clearly outside, not mocked.
+- Hooks: `useEffectiveAttendanceStatus`, `useTimedPermissions`, `useOvertimeStatus`, `useTodayLeave`, `useCheckInOut`,
+  `useSaveOfflineAttempt`, `useResolvedGeofenceTarget`, `useGeofence`, `useHybridTargets`, `useNetInfo`.
+  Stores: `checkInDraftStore` (photo), `trackingFixStore`, `settingsStore.fingerprintCheckinEnabled`, `offlineQueueStore`.
+  Services: `checkTrackingReadiness`, `checkPinLocally`, `promptBiometricAuthPatiently`, fingerprint PIN helpers, `syncOfflineQueue`.
+- Errors / dialogs:
+  - Offline wrong PIN: "Wrong PIN" — "That PIN doesn't match. {n} tries left before you'll need to connect to the internet."; then "Too many wrong PINs" / "Connect to the internet to continue.".
+  - "Couldn't save on this phone" (offline save failed).
+  - Server error dialog: kicker "NO CONNECTION" / "CHECK-IN BLOCKED" / "CHECK-OUT BLOCKED", title "You're offline" / "Couldn't check in" / "Couldn't check out", body = server message.
+- Special handling: network error → saved offline (if offline mode is on); **a 409 "already checked in/out" is not shown —
+  the screen refreshes and jumps to the Dashboard** (lines 454–466); a fingerprint-PIN error mentioning "pin" deletes the
+  saved fingerprint PIN; if this employee still has unsent offline items, a new attempt is queued even when online (line 428).
+- FIELD/HYBRID check-in: if background tracking isn't ready, the fix-it sheet (`trackingFixStore.show`) opens but check-in is still allowed.
+- Cancelled fingerprint prompt → silently returns, PIN boxes stay as fallback.
+- ⚠ PIN hint says "Tap to enter 4–6 digits" (line 816) while the auth screens require 6–10.
+- ⚠ `hasFingerprintPin(...).then` has no `.catch` (line 136). After a check-out there is no navigation, only a form reset.
+
+**`dashboard/DashboardScreen.tsx`** — route `DashboardHome`
+- Loading "Loading your status…"; error "Couldn't load today's status.". Pull-to-refresh refetches the status.
+- Header: greeting + first name + bell with unread count. `PresenceCard` hero; quick actions differ for FIELD
+  (Map, Places, Visit, Leave, Permission, History) and others (Map, Leave, Permission, History).
+- Conditional cards: `HybridArrivalPrompt` (transit expired), `LeaveNoticeCard` (on leave, not checked in), "Today" list
+  (checked in with "N min late"/"On time", check-out, permission, overtime), `WorkSegmentCard` (FIELD), `HybridSegmentCard`,
+  `AssignedPlacesCard`, `FieldVisitCard`, `PendingSyncCard`, `LateNoticeCard`, `WeeklyHoursChart`, `LeaveBalanceCard`,
+  `ReimbursementCard` (FIELD only).
+- The attendance id comes from **history** (`useRecentAttendance(14)`), not `/api/kiosk/status` (that endpoint is PIN-less).
+  While the status is stale the clock uses `provisionalCheckInAt` from history.
+- Errors: "Couldn't switch your mode. Please try again.", "You're offline — this needs a connection. Try again when you're
+  back online.", "Couldn't update your place. Please try again.".
+- "Turn on sharing" calls `startLocationTracking(id, timestamp)`; it never throws — problems appear as `trackingWarning`
+  in `PresenceCard`.
+
+**`history/AttendanceHistoryScreen.tsx`** — `Profile` tab → `History` (Dashboard opens it with `navigate("Profile", {screen:"History"})`)
+- Month calendar ("Next month" disabled on the current month), stats Days / Hours / Avg in / Outside, day pill
+  In progress / Present / Upcoming / Weekend / No record, detail rows Checked in / Checked out ("Still in") / Worked
+  ("Counting…") / Where / Outside.
+- `useAttendanceHistory` (infinite query) — older pages load automatically when you browse back past the oldest record.
+- ⚠ Saturday and Sunday are **always** shown as weekend (ignores the employee's shift days); dates use the `en-GB` locale.
+
+**Inconsistencies found across these screens** (UI text only — the server is the real check):
+| What | Where |
+|---|---|
+| PIN length: Login accepts 4+, hint says 6–10; Setup/Reset/Change PIN enforce 6–10; check-in hint says 4–6 and accepts 4+ | `LoginScreen.tsx:64,223`, `CheckInOutScreen.tsx:346,816` |
+| Reset code: 6 boxes drawn, 4–10 digits accepted | `ResetPinScreen.tsx:133,226` |
+| Errors that disappear silently | `FaceEnrollmentScreen.tsx:139-141`, `CheckInOutScreen.tsx:136, 363, 454-466` |
+
+### 17.2 Screen details — map, navigation, places, notifications, profile, reimbursement, requests
+
+Every file below was read in full. Same rule as § 17.1: no `console.*` calls, errors only appear on screen.
+
+**`map/LiveMapScreen.tsx`** — Map tab, and also opened as a modal from Home (closes with `goBack`)
+- Leaflet **1.9.4 from unpkg** + **OpenStreetMap tiles** (`tile.openstreetmap.org`) inside a WebView → needs internet; no API key.
+- **FIELD day** (`workMode` FIELD and checked in as FIELD): map 44 % of height, geofence hidden, sheet with Distance / Stops /
+  Since, "Logged locations" (queued visits show Saving… / Retry / Remove) and "Add a location" (name + site photo, back camera).
+  Save needs name + photo + coordinates; otherwise "Waiting for your location before this can be saved…".
+- **Other days:** sheet with "Sharing live" / "Not sharing", distance to target, ping bars ("every 2 min · only while checked in" is hard-coded text).
+- Geofence target: WFH who checked in as OFFICE → office; HYBRID → current segment (HOME, TRANSIT, office).
+- Location errors: "Location permission is required to show the map.", "Getting your location is taking too long. Move
+  somewhere with a clearer view of the sky and try again.", "Couldn't determine your location.". Chip "Low accuracy — the dot may be off".
+- Constants: refresh every **5 s** (`FOREGROUND_REFRESH_MS`), fixes worse than **30 m are dropped silently**
+  (`MIN_ACCURACY_METERS`), smoothing 0.35, last-known position max 5 min, watch `High` accuracy / 5 m.
+- ⚠ The whole map HTML is rebuilt on every position change → the WebView reloads about every 5 s (flicker / data use).
+  Fallback centre is India (20.59, 78.96) zoom 4 when there is no fix. Two silent `catch` blocks (last-known position, watch).
+  `getErrorMessage` is imported but unused.
+
+**`navigation/NavigationScreen.tsx`** + **`navigation/navMapHtml.ts`** — route `Navigate` (from Today's places)
+- Phases: `loading → navigating → arrived → done` or `error`. Screen kept awake (`useKeepAwake`); voice prompts with
+  `expo-speech` (`en-IN`, rate 0.95) at **300 m and 60 m**; arrival needs **2 fixes in a row** inside range.
+- Pills: "Re-routing…", "No connection: straight-line guidance", "A visit didn't save. Tap to retry", "Not checked in:
+  visits can't be saved yet". "Re-centre" appears after dragging the map.
+- Buttons: "Skip place" (reasons: Closed / Couldn't find it / Not needed / No time left → `assignedPlacesService.skip`) and
+  "I'm here" / "Log this visit" (visit form → `useQueuedFieldVisit`).
+- API: `useRoutePlanner` (route-plan), re-route via `assignedPlacesService.leg` (route-leg), cooldown **12 s**.
+  Fixes worse than **60 m** ignored. Watch `BestForNavigation`, 1 s / 2 m.
+- Errors: "Location permission is needed to guide you.", "Couldn't get your location. Move somewhere with a clearer view of
+  the sky.", "Couldn't plan the next place.", "Couldn't start navigation", "Give the place a name.", "Tell your admin why this
+  place was skipped.", "Couldn't skip this place.". Leaving with unsent visits → Alert "Visits still saving" (Stay / Leave anyway).
+- `navMapHtml.ts`: static Leaflet page; app calls `window.setPosition / setRoute / setDestination / setOthers / recenter`;
+  page posts `ready`, `unfollow` (user dragged), `follow` (recentred).
+- ⚠ "I'm here" marks arrival without a distance check. "Re-routing…" and the offline pill sit at the same spot and can overlap.
+  Re-route errors, watch errors and WebView message errors are swallowed. Any error in `submitVisit` (even a queue error)
+  is shown as a location error. Done places are kept only in memory (lost if the screen remounts). `setRoute` only fits
+  the map to the route before the first zoom.
+
+**`places/TodaysPlacesScreen.tsx`** — route `TodaysPlaces`
+- Progress ring "X of N visited · N left · K skipped"; nearest-first list (pending, Done "Done · time", Skipped "Skipped: reason");
+  "Start navigation" / "Navigate here" → `Navigate`. Refetches on every focus and on pull-to-refresh.
+- Notes: "You're not checked in. Check in with Field work before you log a visit.", "No connection, so the order is by
+  straight-line distance…", "Ordered by straight-line distance.". Empty: "No places are assigned for today." /
+  "Everything assigned for today is done.". Errors: `ErrorView`, "Couldn't get your location, so distances are not shown."
+- ⚠ That last message is also shown when route planning (not location) failed.
+
+**`notifications/NotificationsScreen.tsx`** — route `Notifications` (Home stack)
+- **No server feed:** items are built on the phone by `useNotifications`; read/dismissed state is local (`notificationStore`).
+- Filters All / Unread / Approvals / Alerts / Reminders; groups Today / Earlier; "Mark all read", "Clear all"
+  (⚠ clears filtered-out items too). Opening a row marks it read.
+- Row buttons go to Requests (leave/overtime tab), Profile → History, CheckIn or Home.
+
+**`profile/ProfileScreen.tsx`** — Profile tab root
+- Avatar (tap → full-screen viewer or change-photo sheet; gallery quality 0.6), name, code, email, work mode (FIELD shown as "Anywhere"), shift.
+- Toggles: **Fingerprint** (disabled with "Not available on this device" if no biometrics; error "Biometric error: {msg}"),
+  **Shift reminders** (registers push; errors "Notifications are turned off for this app. Enable them in your phone's
+  Settings, then try again." / "Couldn't enable reminders: {reason}"), **Live location** (local setting only, no API call).
+- Links: Change PIN, History, Help & report an issue. Log out (if unsent items exist → "UNSENT ITEMS" warning: they will be deleted).
+- Photo errors: "You're offline" / "Couldn't update your photo"; gallery denied: "Photo library access is needed to choose a photo…".
+- ⚠ A failing `employeeService.updateShiftReminders` is swallowed ("Non-fatal") → server and phone toggle can disagree.
+  Logout always deletes both offline queues. Turning fingerprint off needs no confirmation.
+
+**`profile/ChangePinScreen.tsx`** — route `ChangePin`
+- Current PIN, new PIN (`/^\d{6,10}$/` "PIN must be 6-10 digits"), confirm ("PINs don't match"), strength meter
+  (Too easy to guess / Okay / Strong / Very strong — **display only**, e.g. `111111` is still accepted by the form).
+- `useChangePin` → `/api/mobile/change-pin`. Error fallback "Couldn't change your PIN. Please try again.". Success "PIN updated".
+
+**`profile/ReportIssueScreen.tsx`** — route `ReportIssue`
+- Category (Wrong hours / Geofence trouble / PIN reset / Something else), message **10–500 chars**, optional photo (camera or gallery).
+- Sends `{message: "[Category] text", photo}` to `/api/mobile/support` (name/code come from the token, app version from the
+  `X-App-Version` header added in `client.ts`). Admin sees it at `/admin/support`.
+- Errors: "You're offline" / "Couldn't submit your report"; gallery denied: "Photo library access is needed to attach a photo…".
+
+**`reimbursement/ReimbursementScreen.tsx`** — route `Reimbursement` (FIELD only)
+- Month picker (current month comes from the server's `todayKey`), total in ₹ (or km + "Rate not set yet"), approved / in-review
+  bar, "Today so far · estimate", day rows. Previous month stays visible (dimmed) while the next loads.
+- Not FIELD: "Not available — Travel reimbursement is only for employees who work in the field.". Empty: "No field days this
+  month yet". Refresh failure: "Couldn't refresh: {msg}".
+
+**`requests/RequestsScreen.tsx`** — Requests tab (param `tab` selects leave / permission / overtime / meeting)
+- Leave: yearly balances, "+ Request leave", list with "Cancel request" on pending, "Upcoming holidays · not deducted".
+  Permission / Meeting: action card + list (upcoming meetings can be cancelled). Overtime: requests + "Late arrivals".
+- All queries refetch on focus and pull-to-refresh. Errors: "Couldn't cancel that request.", "Couldn't cancel that meeting.".
+- ⚠ Only the Leave tab has loading/error UI — a failed Permission/Overtime/Meeting query just looks like "Nothing here yet".
+  Cancel has no confirmation. `todayKey` uses UTC (`toISOString`, line 254) → between 00:00 and 05:30 IST today's holiday is
+  still listed as upcoming. Holidays are not refetched by pull-to-refresh.
+
+**Request sheets** (opened as bottom sheets from Requests)
+| Sheet | Sends | Client rules | Errors / notes |
+|---|---|---|---|
+| `LeaveRequestSheet.tsx` | `{type, startDate, endDate, reason?}` (YYYY-MM-DD) | Casual/Sick/Earned; both days; count > 0 and ≤ remaining balance (skipped if balances not loaded) | "Every day in this range is a public holiday — nothing to request.", "{n} days requested, but only {m} … remain…", "Couldn't submit your leave request. Please try again." ⚠ Preview counts weekends (server recomputes the real count) |
+| `PermissionRequestSheet.tsx` | `{startTime, endTime}` today | end after start; today only, no overnight | "Couldn't submit your request. Please try again." Text says it takes effect immediately |
+| `OvertimeRequestSheet.tsx` | `{estimatedEndAt, reason}` | only times after shift end (night-shift aware; workday rolls back before 06:00) and after now; reason required | "Couldn't submit your request. Please try again." Earliest time isn't refreshed while the sheet stays open |
+| `MeetingSheet.tsx` | `{title, startAt, endAt}` | today + next 6 days; title required; for today, not inside the shift ("This is during your shift, so there's nothing to add.") | "Couldn't add the meeting. Please try again." Partly-overlapping meetings pass the phone check; day labels go stale after midnight |
+
 ---
 
 ## 18. Hooks reference
@@ -748,4 +967,7 @@ adb logcat *:S ReactNativeJS:V
 - `usesCleartextTraffic: true` allows `http://` — fine for dev; production should use `https://`.
 - Android package is still `com.anonymous.checkinapp` (also hard-coded in `trackingReadiness.ts` and in `google-services.json`).
 - `.env` is git-ignored — every developer needs their own.
+- The backend now supports **"Resume work"** (checking in again after a check-out, `action: "RESUME"`, up to 6
+  check-ins a day) and returns `canResume` / `resumeUsed` from `/api/kiosk/status`. **This app does not use them yet** —
+  only the web My Page does. See the backend doc § 10.7.
 - Uncommitted local changes at time of writing: `.env.example`, `package.json`, `SlideToConfirmTrack.tsx`, `DashboardScreen.tsx`.
