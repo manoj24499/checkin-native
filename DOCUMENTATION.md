@@ -3,7 +3,8 @@
 > Purpose of this file: anyone opening this folder should be able to understand **what the app does, what
 > technology it uses, how each part works, and where to look when something breaks**.
 >
-> Last updated: 25 Nov 2026. Read [§ 1 – Note on older docs](#1-note-on-older-docs) first.
+> Last updated: 28 Nov 2026 (no app code changes since 25 Nov; updated for backend changes of 26 Nov). Read [§ 1 – Note on older docs](#1-note-on-older-docs) first.
+> **What changed and when:** see [`changelog/CHANGELOG.md`](changelog/CHANGELOG.md) — one file, a section per date, newest at the bottom. Backend history: [`../org-check-in/changelog/CHANGELOG.md`](../org-check-in/changelog/CHANGELOG.md).
 
 ---
 
@@ -139,6 +140,7 @@ checkin-native/
 ├─ .env / .env.example     EXPO_PUBLIC_API_URL (backend URL)
 ├─ google-services.json    Firebase config (Android push)
 ├─ DESIGN_KIT.md           UI design system rules
+├─ changelog/CHANGELOG.md  All changes in one file, a section per date (newest at the bottom) — check it first when something "suddenly" broke
 ├─ AGENTS.md / CLAUDE.md   Notes for AI coding tools only (CLAUDE.md just includes AGENTS.md). Not used by the app
 ├─ .claude/settings.json   Claude Code setting: enables the official "expo" plugin. Not used by the app
 ├─ android/                Generated native Android project (expo prebuild) — git-ignored
@@ -815,6 +817,13 @@ All paths in **`src/api/endpoints.ts`**. Services in `src/api/services/`.
 
 Server errors come back as `{ error: "message", code?: "..." }` — read with `getErrorMessage()` (`src/utils/errors.ts`).
 
+**Backend changes of 26 Nov that affect the app** (no app code changed — details in `changelog/CHANGELOG.md`, section 2026-11-28):
+- **Hourly limits per employee** on POST `me/leave-requests` (10), `me/overtime` (10), `me/timed-permission` (15) →
+  429 "Too many requests in a short time. Please wait a few minutes and try again." The request sheets show this server message.
+- **Wrong PINs are recorded** at `/api/mobile/login` and `/api/kiosk/scan`; after 5 in 30 min the admin gets a
+  "Repeated wrong PIN attempts" alert. Nothing changes on the phone.
+- New backend route `POST /api/mobile/me/date-of-birth` is **not used by this app** (web My Page only).
+
 ---
 
 ## 20. State stores (Zustand) and local storage keys
@@ -940,6 +949,8 @@ Server errors come back as `{ error: "message", code?: "..." }` — read with `g
 | Profile photo not updating | Image cache | `ProfileScreen.tsx` uses `?v=<timestamp>` nonce |
 | Red screen / fallback error screen | Render crash | `components/ErrorBoundary.tsx`; Metro logs |
 | Build fails | Native deps / Gradle | `npx expo run:android` output, EAS build log link; try `npx expo prebuild --clean` |
+| "Too many requests in a short time. Please wait a few minutes and try again." on a leave / permission / overtime request | backend hourly limit per employee (since 26 Nov) | backend doc § 10.13; admin can delete the `emp-action:*` row in `RateLimitBucket` |
+| Admin says they got "Repeated wrong PIN attempts" for this employee | 5+ wrong PINs in 30 min (phone, kiosk or web) | backend `PinFailure` table (source + IP); regenerate the PIN if it wasn't the employee |
 
 ### How to see logs
 - Development: Metro terminal (`npm run start`) shows `console.warn` / errors.
@@ -970,4 +981,5 @@ adb logcat *:S ReactNativeJS:V
 - The backend now supports **"Resume work"** (checking in again after a check-out, `action: "RESUME"`, up to 6
   check-ins a day) and returns `canResume` / `resumeUsed` from `/api/kiosk/status`. **This app does not use them yet** —
   only the web My Page does. See the backend doc § 10.7.
+- Same for **date of birth / upcoming birthdays** (backend 26 Nov): asked and shown only on web My Page; this app has no screen for it.
 - Uncommitted local changes at time of writing: `.env.example`, `package.json`, `SlideToConfirmTrack.tsx`, `DashboardScreen.tsx`.
