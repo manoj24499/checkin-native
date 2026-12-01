@@ -29,6 +29,9 @@ export interface EmployeeSummary {
   // immediate refreshProfile() call backfills the real one — doesn't
   // include it either; treated the same as false until then.
   hasProfilePhoto?: boolean;
+  // True until the employee has given their date of birth (the app then shows a one-time prompt). Optional: older
+  // backends don't send it, which reads as "nothing to ask".
+  needsDateOfBirth?: boolean;
 }
 
 export interface EmployeeProfile extends EmployeeSummary {

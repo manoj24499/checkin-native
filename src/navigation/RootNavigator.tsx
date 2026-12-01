@@ -11,6 +11,7 @@ import { AuthNavigator } from "./AuthNavigator";
 import { AppTabs } from "./AppTabs";
 import { BiometricLockScreen } from "@/screens/auth/BiometricLockScreen";
 import { FaceEnrollmentScreen } from "@/screens/auth/FaceEnrollmentScreen";
+import { DateOfBirthScreen } from "@/screens/auth/DateOfBirthScreen";
 
 // How often to verify the background location task is still actually
 // running while it's supposed to be — catches the OS silently killing it
@@ -177,6 +178,12 @@ export function RootNavigator() {
   // faceVerificationEnabled on.
   if (user?.role === "EMPLOYEE" && !user.faceVerificationEnabled && !user.faceVerificationExempt) {
     return <FaceEnrollmentScreen />;
+  }
+
+  // Asked once, until answered (the server sends needsDateOfBirth while it has none). After the face gate, so a new
+  // employee does the selfie first.
+  if (user?.role === "EMPLOYEE" && user.needsDateOfBirth) {
+    return <DateOfBirthScreen />;
   }
 
   // AppTabs stays mounted at all times once authenticated — locking/

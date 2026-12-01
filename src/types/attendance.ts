@@ -151,6 +151,9 @@ export type KioskStatus =
       // segment. Optional: older backends don't send these.
       segment?: WorkSegmentStatus | null;
       hybrid?: HybridStatus | null;
+      // True once today's check-in and check-out exist and the employee may check in again (up to a daily limit,
+      // and not after the shift ends). Optional: older backends don't send it, which reads as "no".
+      canResume?: boolean;
     };
 
 // Set only for CHECK_IN results, computed server-side from the employee's
@@ -425,3 +428,9 @@ export type FieldSummary =
       route: { latitude: number; longitude: number; timestamp: string }[];
       visits: FieldVisit[];
     };
+
+/**
+ * "Check in again": the same checks as a check-in (PIN, photo, location), sent after today's check-out. The server
+ * reopens the same day and records the time away as a break. Never saved offline.
+ */
+export type ResumeScanRequest = Omit<ScanRequest, "action"> & { action: "RESUME" };

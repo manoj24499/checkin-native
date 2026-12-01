@@ -8,6 +8,7 @@ export const endpoints = {
   me: "/api/mobile/me",
   profilePhoto: "/api/mobile/me/profile-photo",
   faceEnroll: "/api/mobile/me/face-enroll",
+  dateOfBirth: "/api/mobile/me/date-of-birth",
   meAttendance: "/api/mobile/me/attendance",
   meAttendancePhoto: (id: string) => `/api/mobile/me/attendance/${id}/photo`,
   changePin: "/api/mobile/change-pin",

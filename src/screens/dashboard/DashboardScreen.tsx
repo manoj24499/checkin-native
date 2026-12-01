@@ -421,6 +421,7 @@ export function DashboardScreen() {
             enablingSharing={enablingSharing}
             checkedIn={sessionOpen || !!provisionalCheckInAt}
             onPrimaryAction={goCheckInOut}
+            primaryLabel={checkedOut && status?.exists && status.canResume ? "Check in again" : undefined}
             pendingSync={!!effective.pendingCheckIn}
             distanceMeters={heroDistance}
             shift={shift}

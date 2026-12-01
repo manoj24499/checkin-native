@@ -52,7 +52,7 @@ import { useOfflineQueueStore } from "@/store/offlineQueueStore";
 import { getErrorMessage, isNetworkError } from "@/utils/errors";
 import { checkHybridPlace, formatDistance } from "@/utils/geo";
 import { colors, fontFamilies, radius, spacing, typography } from "@/theme";
-import type { AttendanceAction, CheckInMode, ScanRequest, TimeOffType } from "@/types";
+import type { AttendanceAction, CheckInMode, ResumeScanRequest, ScanRequest, TimeOffType } from "@/types";
 
 const TYPE_LABEL: Record<TimeOffType, string> = {
   CASUAL: "Casual",
@@ -263,8 +263,13 @@ export function CheckInOutScreen() {
   const status = effective.data;
   const checkedIn = status?.exists ? status.checkedIn : false;
   const checkedOut = status?.exists ? status.checkedOut : false;
+  // Checked out earlier today and allowed to check in again (the server says so): the form below is shown instead of
+  // the "all done" screen, and sends a RESUME. Not offline: the server can't take that from a saved attempt.
+  const canResume = status?.exists ? status.canResume === true : false;
+  const isResume =
+    checkedIn && checkedOut && canResume && !offlineMode && !effective.pendingCheckIn && !effective.pendingCheckOut;
 
-  if (checkedIn && checkedOut) {
+  if (checkedIn && checkedOut && !isResume) {
     const inAt = status?.exists ? fmtTime(status.checkInAt) : null;
     const doneShiftStart = status?.exists ? fmtShift(status.shiftStartTime) : null;
     const doneShiftEnd = status?.exists ? fmtShift(status.shiftEndTime) : null;
@@ -307,7 +312,8 @@ export function CheckInOutScreen() {
     );
   }
 
-  const action = checkedIn ? "CHECK_OUT" : "CHECK_IN";
+  // Checking in again uses the check-in form (photo, location, PIN), so it reads as a check-in here.
+  const action = isResume ? "CHECK_IN" : checkedIn ? "CHECK_OUT" : "CHECK_IN";
   const isPaused = status?.exists ? status.isPaused : false;
   const currentPermission = hasActiveSession
     ? (permissionsQuery.data ?? []).find((p) => p.status !== "resolved") ?? null
@@ -326,6 +332,7 @@ export function CheckInOutScreen() {
   const requiresGeofence = action === "CHECK_IN" && !!target;
 
   const needsOdometer =
+    !isResume &&
     isFieldEmployee &&
     ((action === "CHECK_IN" && fieldCheckInMode === "FIELD") ||
       (action === "CHECK_OUT" && status?.exists === true && status.checkInMode === "FIELD"));
@@ -425,12 +432,21 @@ export function CheckInOutScreen() {
       overtimeSummary: showOvertimeSummary ? overtimeSummary.trim() || undefined : undefined,
       overtimeSummaryPhoto: showOvertimeSummary ? overtimeSummaryPhotoDataUrl ?? undefined : undefined,
     };
+    // Checking in again is only ever sent live (the server records the break from the real time of each step).
+    const sendPayload: ScanRequest | ResumeScanRequest = isResume ? { ...payload, action: "RESUME" } : payload;
+    if (isResume && (offlineMode || hasQueuedItems)) {
+      setOfflineIssue({
+        title: "Connection needed",
+        body: "Checking in again needs an internet connection. Try again when you're back online.",
+      });
+      return;
+    }
     if (offlineMode || (offlineEnabled && hasQueuedItems)) {
       await saveAttemptOffline(payload, !isOffline);
       return;
     }
     try {
-      await checkInOut.mutateAsync(payload);
+      await checkInOut.mutateAsync(sendPayload);
       // The server accepted this PIN: keep it for fingerprint check-in (first time, or after a PIN change).
       if (fingerprintEnabled && !fromFingerprint) {
         await saveFingerprintPin(user.employeeCode, usedPin);
@@ -445,7 +461,7 @@ export function CheckInOutScreen() {
       // captive portal, signal lost mid-request): save it instead. If the
       // server did get it and only the reply was lost, the later upload comes
       // back "already checked in" and shows as Already recorded.
-      if (offlineEnabled && isNetworkError(error)) {
+      if (offlineEnabled && !isResume && isNetworkError(error)) {
         await saveAttemptOffline(payload);
         return;
       }
@@ -615,7 +631,7 @@ export function CheckInOutScreen() {
       <Rise delay={nextDelay()} style={styles.header}>
         <View style={styles.headerText}>
           <Kicker>{headerKicker}</Kicker>
-          <ScreenTitle style={styles.title}>{action === "CHECK_IN" ? "Check in" : "Check out"}</ScreenTitle>
+          <ScreenTitle style={styles.title}>{isResume ? "Check in again" : action === "CHECK_IN" ? "Check in" : "Check out"}</ScreenTitle>
         </View>
         {shiftEnd ? <Text style={styles.headerAside}>Shift ends {shiftEnd}</Text> : null}
       </Rise>

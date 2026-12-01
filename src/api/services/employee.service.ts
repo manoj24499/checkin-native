@@ -20,6 +20,11 @@ export const employeeService = {
     return apiClient.post<FaceEnrollResult>(endpoints.faceEnroll, { photo }).then((r) => r.data);
   },
 
+  // "YYYY-MM-DD". Accepted once: a later change is the admin's to make.
+  saveDateOfBirth(dateOfBirth: string) {
+    return apiClient.post<{ ok: true }>(endpoints.dateOfBirth, { dateOfBirth }).then((r) => r.data);
+  },
+
   getAttendanceHistory(params?: { take?: number; cursor?: string }) {
     return apiClient
       .get<AttendanceHistoryPage>(endpoints.meAttendance, { params })

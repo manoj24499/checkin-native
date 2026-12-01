@@ -8,7 +8,7 @@ import { saveTrackingToken } from "@/services/trackingTokens";
 import { enqueueOfflineAttempt, localSessionIdFor, type EnqueueInput } from "@/services/offlineQueue";
 import { useAttendanceSessionStore } from "@/store/attendanceSessionStore";
 import { useSettingsStore } from "@/store/settingsStore";
-import type { ScanRequest, ScanResult } from "@/types";
+import type { ResumeScanRequest, ScanRequest, ScanResult } from "@/types";
 
 export function useCheckInOut() {
   const queryClient = useQueryClient();
@@ -16,8 +16,8 @@ export function useCheckInOut() {
   const liveLocationEnabled = useSettingsStore((s) => s.liveLocationEnabled);
 
   return useMutation({
-    mutationFn: (payload: ScanRequest) => attendanceService.scan(payload),
-    onSuccess: async (result: ScanResult, payload: ScanRequest) => {
+    mutationFn: (payload: ScanRequest | ResumeScanRequest) => attendanceService.scan(payload),
+    onSuccess: async (result: ScanResult, payload: ScanRequest | ResumeScanRequest) => {
       // The server just accepted this PIN — keep the local verifier current
       // so an offline attempt can catch a mistyped PIN right away.
       void rememberVerifiedPin(payload.employeeCode, payload.pin);

@@ -45,6 +45,8 @@ interface PresenceCardProps {
    * out) — drives the CTA label ("Check in" / "Check out") and caption. */
   checkedIn: boolean;
   onPrimaryAction: () => void;
+  /** Overrides the main button's text (e.g. "Check in again" after a check-out). */
+  primaryLabel?: string;
   /** Today's check-in only exists on this phone so far (saved offline, see
    * services/offlineQueue.ts) — `checkInAt` is its capture time. */
   pendingSync?: boolean;
@@ -131,6 +133,7 @@ export function PresenceCard({
   enablingSharing,
   checkedIn,
   onPrimaryAction,
+  primaryLabel,
   pendingSync,
   distanceMeters,
   shift,
@@ -419,7 +422,7 @@ export function PresenceCard({
         </StatRow>
       ) : null}
 
-      <Button variant="solid" pulse label={checkedIn ? "Check out" : "Check in"} onPress={onPrimaryAction} />
+      <Button variant="solid" pulse label={primaryLabel ?? (checkedIn ? "Check out" : "Check in")} onPress={onPrimaryAction} />
 
       {actions.length > 0 ? (
         <View style={styles.tiles}>
