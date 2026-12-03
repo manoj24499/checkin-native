@@ -36,3 +36,21 @@ Never paste secrets (`.env` values, `google-services.json` contents, real backen
 
 **Docs sections updated:** header ("Last updated", link to this file), § 4 (changelog folder), § 19 (new 429 limits,
 unused `me/date-of-birth`), § 25 (troubleshooting rows), § 26 (date of birth is web-only).
+
+## 2026-11-30 → 2026-12-03
+
+**App code:** no changes (no file in `checkin-native` changed after 29 Nov).
+
+**Backend changes that change what the app sees** (details: `../org-check-in/changelog/CHANGELOG.md`, 2026-11-30 to 2026-12-03):
+
+| Date | Backend change | Effect in the app | Where in the app |
+|---|---|---|---|
+| 30 Nov (`5a8efe1`) | OFFICE employee leaving the office (3 pings outside, no permission) is **checked out automatically**; `/api/kiosk/location` → `{ tracking: false, reason: "LEFT_AREA" }` | Tracking stops; **no in-app message** (reason ignored), only the push "You were checked out". No "Check in again" in the app | `src/services/locationTracking.ts` (`if (!result.tracking)`) |
+| 30 Nov (`5a8efe1`) | Grace outside the area 10 → 5 min | Warning pushes say 5 minutes | push only |
+| 30 Nov (`5a8efe1`) | Kiosk-scan accuracy tolerance 300 → 100 m | None — the app doesn't send `accuracy` | — |
+| 30 Nov (`5a8efe1`) | `GET /api/mobile/me` adds `needsDateOfBirth` | Not used | — |
+| 30 Nov (`8352a1f`) | Cancelling an approved leave alerts the admin | None visible on the phone | Requests → cancel leave |
+| 1–3 Dec | Browser binding, names/emails tidy-up, My Page calendar, tab titles, tab security | Web only. Names may now show in Title Case once the backend script is run | — |
+
+**Docs sections updated:** header, § 19 (new block for 30 Nov – 3 Dec), § 25 (2 rows: automatic check-out, 5-minute
+warning), § 26 (`LEFT_AREA` ignored).

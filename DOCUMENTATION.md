@@ -3,7 +3,7 @@
 > Purpose of this file: anyone opening this folder should be able to understand **what the app does, what
 > technology it uses, how each part works, and where to look when something breaks**.
 >
-> Last updated: 28 Nov 2026 (no app code changes since 25 Nov; updated for backend changes of 26 Nov). Read [§ 1 – Note on older docs](#1-note-on-older-docs) first.
+> Last updated: 3 Dec 2026 (no app code changes since 25 Nov; updated for backend changes of 26 Nov and 30 Nov – 3 Dec, see § 19). Read [§ 1 – Note on older docs](#1-note-on-older-docs) first.
 > **What changed and when:** see [`changelog/CHANGELOG.md`](changelog/CHANGELOG.md) — one file, a section per date, newest at the bottom. Backend history: [`../org-check-in/changelog/CHANGELOG.md`](../org-check-in/changelog/CHANGELOG.md).
 
 ---
@@ -824,6 +824,21 @@ Server errors come back as `{ error: "message", code?: "..." }` — read with `g
   "Repeated wrong PIN attempts" alert. Nothing changes on the phone.
 - New backend route `POST /api/mobile/me/date-of-birth` is **not used by this app** (web My Page only).
 
+**Backend changes of 30 Nov – 3 Dec that affect the app** (no app code changed — backend `changelog/CHANGELOG.md`, 2026-11-30 to 2026-12-03):
+- **OFFICE employees are checked out automatically** after 3 reliable pings in a row outside the office (unless a
+  timed permission, pending or approved, covers that time). `/api/kiosk/location` then answers
+  `{ tracking: false, reason: "LEFT_AREA" }`. The app already stops tracking on `tracking: false`
+  (`src/services/locationTracking.ts` ~line 321) **but ignores `reason`**, so the only explanation the employee gets is
+  the push "You were checked out". The app has no "Check in again" (no RESUME support) and the backend allows one
+  normal check-in per day, so the employee most likely can't continue from the phone that day — they must use
+  "Check in again" on web My Page.
+- **Grace period outside the area 10 → 5 min** (HYBRID / FIELD warnings and push texts now say 5 minutes).
+- **Cancelling an approved leave** (`PATCH me/leave-requests/[id]`, which the app uses) now also sets `cancelledAt`
+  and shows the admin an "Approved leave cancelled" alert. Nothing changes on the phone.
+- `GET /api/mobile/me` has a new `needsDateOfBirth` field — not used by the app.
+- Kiosk-scan accuracy tolerance 300 → 100 m: **no effect on the app** (it doesn't send `accuracy`; its check-ins are judged on distance only).
+- Web-only changes (browser binding, Day Details calendar, tab titles, tab security) don't touch the app.
+
 ---
 
 ## 20. State stores (Zustand) and local storage keys
@@ -951,6 +966,8 @@ Server errors come back as `{ error: "message", code?: "..." }` — read with `g
 | Build fails | Native deps / Gradle | `npx expo run:android` output, EAS build log link; try `npx expo prebuild --clean` |
 | "Too many requests in a short time. Please wait a few minutes and try again." on a leave / permission / overtime request | backend hourly limit per employee (since 26 Nov) | backend doc § 10.13; admin can delete the `emp-action:*` row in `RateLimitBucket` |
 | Admin says they got "Repeated wrong PIN attempts" for this employee | 5+ wrong PINs in 30 min (phone, kiosk or web) | backend `PinFailure` table (source + IP); regenerate the PIN if it wasn't the employee |
+| OFFICE employee: tracking stopped by itself and the dashboard says checked out; push "You were checked out" | backend auto check-out after leaving the office area (since 30 Nov, 3 pings outside, no permission) | backend doc § 10.2; `AttendanceEvent` kind `AUTO_CHECKOUT` trigger `LEFT_AREA`; employee continues with "Check in again" on web My Page |
+| Warning push now says "Return within 5 minutes" (was 10) | backend grace period shortened on 30 Nov | backend `lib/pauseReplay.ts` `GRACE_PERIOD_MS` |
 
 ### How to see logs
 - Development: Metro terminal (`npm run start`) shows `console.warn` / errors.
@@ -982,4 +999,7 @@ adb logcat *:S ReactNativeJS:V
   check-ins a day) and returns `canResume` / `resumeUsed` from `/api/kiosk/status`. **This app does not use them yet** —
   only the web My Page does. See the backend doc § 10.7.
 - Same for **date of birth / upcoming birthdays** (backend 26 Nov): asked and shown only on web My Page; this app has no screen for it.
+- **`reason: "LEFT_AREA"` is ignored** (backend 30 Nov): when the server checks an OFFICE employee out for leaving the
+  office, the app just stops tracking with no message in the app (the push explains). Worth handling in
+  `src/services/locationTracking.ts` (`if (!result.tracking)`) together with RESUME support.
 - Uncommitted local changes at time of writing: `.env.example`, `package.json`, `SlideToConfirmTrack.tsx`, `DashboardScreen.tsx`.
