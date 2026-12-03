@@ -32,6 +32,10 @@ export interface EmployeeSummary {
   // True until the employee has given their date of birth (the app then shows a one-time prompt). Optional: older
   // backends don't send it, which reads as "nothing to ask".
   needsDateOfBirth?: boolean;
+  // Same for department and role, asked after the date of birth.
+  needsWorkProfile?: boolean;
+  department?: string | null;
+  jobTitle?: string | null;
 }
 
 export interface EmployeeProfile extends EmployeeSummary {

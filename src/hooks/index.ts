@@ -1,6 +1,7 @@
 export { useAuth } from "./useAuth";
 export { useFaceEnroll } from "./useFaceEnroll";
 export { useSaveDateOfBirth } from "./useSaveDateOfBirth";
+export { useSaveWorkProfile } from "./useSaveWorkProfile";
 export { useAttendanceStatus } from "./useAttendanceStatus";
 export { useOfficeLocation } from "./useOfficeLocation";
 export { useGeofence } from "./useGeofence";

@@ -25,6 +25,11 @@ export const employeeService = {
     return apiClient.post<{ ok: true }>(endpoints.dateOfBirth, { dateOfBirth }).then((r) => r.data);
   },
 
+  // Department and role, accepted once: a later change is the admin's to make.
+  saveWorkProfile(department: string, jobTitle: string) {
+    return apiClient.post<{ ok: true }>(endpoints.workProfile, { department, jobTitle }).then((r) => r.data);
+  },
+
   getAttendanceHistory(params?: { take?: number; cursor?: string }) {
     return apiClient
       .get<AttendanceHistoryPage>(endpoints.meAttendance, { params })
