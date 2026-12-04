@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { AppState } from "react-native";
 import * as Location from "expo-location";
 import { haversineDistanceMeters, getCurrentPositionWithTimeout, nearestPlace } from "@/utils/geo";
 
@@ -27,7 +28,7 @@ interface GeofenceState {
  * the distance (and the mocked flag) server-side and is the sole source of
  * truth.
  */
-export function useGeofence(target: GeofenceTarget | null | undefined) {
+export function useGeofence(target: GeofenceTarget | null | undefined, pollMs?: number) {
   const [state, setState] = useState<GeofenceState>({
     isLoading: false,
     error: null,
@@ -115,6 +116,20 @@ export function useGeofence(target: GeofenceTarget | null | undefined) {
     if (!target) return;
     refresh();
   }, [refresh, target]);
+
+  // The reading above is a one-off snapshot (taken when the screen opened, maybe while still travelling in).
+  // When asked, keep it fresh: re-read on a timer and whenever the app comes back to the foreground.
+  useEffect(() => {
+    if (!target || !pollMs) return;
+    const id = setInterval(() => void refresh(), pollMs);
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") void refresh();
+    });
+    return () => {
+      clearInterval(id);
+      sub.remove();
+    };
+  }, [refresh, target, pollMs]);
 
   return { ...state, refresh };
 }

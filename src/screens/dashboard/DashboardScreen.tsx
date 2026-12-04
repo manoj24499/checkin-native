@@ -154,7 +154,8 @@ export function DashboardScreen() {
       ? hybridTargets.home
       : (hybridTargets.office ?? hybridTargets.home)
     : resolvedTarget;
-  const geofence = useGeofence(target);
+  // While a session is open, keep the RANGE reading fresh (it used to be a single snapshot from when the app opened).
+  const geofence = useGeofence(target, hasActiveSession ? 45_000 : undefined);
 
   // Drop push hints once the segment has moved on (switched, arrived, extended).
   const segmentMode = hybridSegment?.mode ?? null;
@@ -391,9 +392,9 @@ export function DashboardScreen() {
               <Text style={styles.greeting} numberOfLines={1}>
                 {user?.name?.split(" ")[0] ?? "there"}
               </Text>
-              {user?.jobTitle || user?.department ? (
+              {user?.jobTitle ? (
                 <Text style={styles.roleLine} numberOfLines={1}>
-                  {[user?.jobTitle, user?.department].filter(Boolean).join(" · ")}
+                  {user.jobTitle}
                 </Text>
               ) : null}
             </View>
@@ -450,6 +451,8 @@ export function DashboardScreen() {
                 : isHybrid && sessionOpen && segmentMode
                   ? (HYBRID_SEGMENT_LABEL[segmentMode] ?? "Hybrid")
                   : WORK_MODE_LABEL[isWfhOfficeDay ? "OFFICE" : user?.workMode ?? "OFFICE"],
+              // Hybrid: the box shows where you are right now (Office / Home / Transit), not your work mode.
+              modeLabel: isHybrid && sessionOpen && segmentMode ? "Now at" : undefined,
               range: rangeLabel,
               rangeWarn: geofence.withinRadius === false && !(isHybrid && segmentMode === "TRANSIT"),
             }}
@@ -575,7 +578,7 @@ export function DashboardScreen() {
         ) : null}
 
         <Rise delay={350}>
-          <Card>
+          <Card style={styles.chartCard}>
             <WeeklyHoursChart days={daySummaries} liveToday={liveToday} />
           </Card>
         </Rise>
@@ -601,14 +604,15 @@ export function DashboardScreen() {
 const styles = StyleSheet.create({
   screenContent: { padding: 0 },
   scroll: { flex: 1 },
-  scrollContent: { flexGrow: 1, paddingHorizontal: spacing.gutter, paddingTop: spacing.sm, gap: spacing.md },
-  fixedHeader: { paddingHorizontal: spacing.gutter, paddingTop: 12, paddingBottom: spacing.sm },
+  scrollContent: { flexGrow: 1, paddingHorizontal: spacing.gutter, paddingTop: spacing.md, gap: 20 },
+  fixedHeader: { paddingHorizontal: spacing.gutter, paddingTop: 12, paddingBottom: spacing.md },
   headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   headerLeft: { flexDirection: "row", alignItems: "center", gap: 12, flex: 1, minWidth: 0 },
   headerText: { flex: 1, minWidth: 0 },
   greetingKicker: { marginBottom: 0 },
   greeting: { ...typography.h2, lineHeight: 28, color: colors.ink },
-  roleLine: { ...typography.caption, fontSize: 12, color: colors.textSecondary, marginTop: 1 },
+  roleLine: { ...typography.caption, fontSize: 12, color: colors.textSecondary, marginTop: 3 },
+  chartCard: { padding: 20 },
   listCard: { paddingVertical: 6, paddingHorizontal: 16 },
   listHeader: { marginTop: 0, marginBottom: 0, marginHorizontal: 0, paddingTop: 10, paddingBottom: 2 },
   segmentError: { ...typography.caption, color: colors.danger, marginTop: spacing.xs },

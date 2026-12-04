@@ -142,7 +142,7 @@ function Bar({
 }
 
 const styles = StyleSheet.create({
-  root: { gap: 10 },
+  root: { gap: 14 },
   headerRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   kicker: { ...typography.kicker, color: colors.kicker },
   avg: { fontSize: 12, fontWeight: "500", fontFamily: fontFamilies.medium, color: colors.textSecondary, fontVariant: ["tabular-nums"] },

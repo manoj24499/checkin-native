@@ -3,7 +3,7 @@ import { useNavigation } from "@react-navigation/native";
 import { useQueryClient } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { useNetInfo } from "@react-native-community/netinfo";
-import { Animated, Image, Pressable, StyleSheet, Text, View } from "react-native";
+import { Animated, AppState, Image, Pressable, StyleSheet, Text, View } from "react-native";
 import {
   Screen,
   Card,
@@ -140,6 +140,21 @@ export function CheckInOutScreen() {
       alive = false;
     };
   }, [user, fingerprintEnabled]);
+  // The check above ran once when the screen first mounted. This tab stays mounted, so look again whenever the
+  // employee comes back to it or to the app — otherwise a PIN saved (or one the secure storage couldn't read at that
+  // moment) never showed up until the app was restarted.
+  useEffect(() => {
+    if (!user || !fingerprintEnabled) return;
+    const recheck = () => void hasFingerprintPin(user.employeeCode).then(setSavedPinReady);
+    const unsubscribe = navigation.addListener("focus", recheck);
+    const sub = AppState.addEventListener("change", (s) => {
+      if (s === "active") recheck();
+    });
+    return () => {
+      unsubscribe();
+      sub.remove();
+    };
+  }, [user, fingerprintEnabled, navigation]);
   const fingerprintReady = fingerprintEnabled && savedPinReady;
   // Vehicle odometer reading (km) — asked for on Field sessions only: start
   // reading at check-in, end reading at check-out.
@@ -405,6 +420,12 @@ export function CheckInOutScreen() {
       );
       return;
     }
+    // The PIN matched the local verifier (a PIN the server accepted earlier): keep it for fingerprint check-in too,
+    // so a check-in or out saved offline doesn't leave the next one without the fingerprint option.
+    if (check.result === "ok" && fingerprintEnabled) {
+      await saveFingerprintPin(payload.employeeCode, payload.pin);
+      setSavedPinReady(true);
+    }
     try {
       await saveOffline.save({ payload, pinUnverified: check.result === "unverified" });
       resetForm();
@@ -629,11 +650,12 @@ export function CheckInOutScreen() {
   return (
     <Screen scroll glow="subtle" contentStyle={styles.content}>
       <Rise delay={nextDelay()} style={styles.header}>
-        <View style={styles.headerText}>
-          <Kicker>{headerKicker}</Kicker>
+        {/* The kicker gets the full width (it used to share the row with "Shift ends" and wrap onto a second line). */}
+        <Kicker numberOfLines={1}>{headerKicker}</Kicker>
+        <View style={styles.titleRow}>
           <ScreenTitle style={styles.title}>{isResume ? "Check in again" : action === "CHECK_IN" ? "Check in" : "Check out"}</ScreenTitle>
+          {shiftEnd ? <Text style={styles.headerAside}>Shift ends {shiftEnd}</Text> : null}
         </View>
-        {shiftEnd ? <Text style={styles.headerAside}>Shift ends {shiftEnd}</Text> : null}
       </Rise>
 
       {offlineMode ? (
@@ -751,24 +773,26 @@ export function CheckInOutScreen() {
       {requiresPhoto ? (
         <Rise delay={nextDelay()}>
           <Card style={styles.photoCard}>
-            <Pressable onPress={() => setCameraTarget("presence")} style={styles.photoAvatar} accessibilityLabel="Take presence photo">
-              {photoDataUrl ? (
-                <Image source={{ uri: photoDataUrl }} style={styles.photoAvatarImage} />
-              ) : (
-                <Icon name="person" size={26} color={colors.textMuted} strokeWidth={1.4} />
-              )}
-            </Pressable>
-            <View style={styles.photoBody}>
-              <Text style={styles.photoTitle}>Presence photo</Text>
-              <Text style={styles.photoSub}>{photoDataUrl ? "Captured just now" : "Required · front camera"}</Text>
+            <View style={styles.photoTop}>
+              <Pressable onPress={() => setCameraTarget("presence")} style={styles.photoAvatar} accessibilityLabel="Take presence photo">
+                {photoDataUrl ? (
+                  <Image source={{ uri: photoDataUrl }} style={styles.photoAvatarImage} />
+                ) : (
+                  <Icon name="person" size={30} color={colors.textMuted} strokeWidth={1.4} />
+                )}
+              </Pressable>
+              <View style={styles.photoBody}>
+                <Text style={styles.photoTitle}>Presence photo</Text>
+                <Text style={styles.photoSub}>{photoDataUrl ? "Captured just now" : "Required · front camera"}</Text>
+              </View>
+              <StepTick done={!!photoDataUrl} />
             </View>
             <Pressable
               onPress={() => setCameraTarget("presence")}
               style={({ pressed }) => [styles.softButton, pressed && { opacity: 0.7 }]}
             >
-              <Text style={styles.softButtonLabel}>{photoDataUrl ? "Retake" : "Take photo"}</Text>
+              <Text style={styles.softButtonLabel}>{photoDataUrl ? "Retake photo" : "Take photo"}</Text>
             </Pressable>
-            <StepTick done={!!photoDataUrl} />
           </Card>
         </Rise>
       ) : null}
@@ -916,8 +940,8 @@ function BeaconRing({ delay, color }: { delay: number; color: string }) {
         styles.beaconRing,
         { borderColor: color },
         {
-          opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0.7, 0] }),
-          transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [0.3, 1.6] }) }],
+          opacity: t.interpolate({ inputRange: [0, 1], outputRange: [0.5, 0] }),
+          transform: [{ scale: t.interpolate({ inputRange: [0, 1], outputRange: [0.75, 1.2] }) }],
         },
       ]}
     />
@@ -932,7 +956,7 @@ function GeoBeacon({ outside }: { outside: boolean }) {
       <BeaconRing delay={0} color={color} />
       <BeaconRing delay={1300} color={color} />
       <View style={[styles.beaconCore, { backgroundColor: color }]}>
-        <Icon name="pin" size={16} color={colors.onOrange} strokeWidth={2.2} />
+        <Icon name="pin" size={26} color={colors.onOrange} strokeWidth={2.2} />
       </View>
     </View>
   );
@@ -999,15 +1023,12 @@ function EndState({
 const styles = StyleSheet.create({
   content: { paddingHorizontal: spacing.md, gap: 12 },
   header: {
-    flexDirection: "row",
-    alignItems: "flex-end",
-    justifyContent: "space-between",
     paddingHorizontal: 4,
     marginTop: spacing.sm,
     marginBottom: 4,
   },
-  headerText: { flex: 1, minWidth: 0 },
-  title: { marginTop: 2 },
+  titleRow: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between", gap: 12 },
+  title: { marginTop: 2, flexShrink: 1 },
   headerAside: { fontFamily: fontFamilies.medium, fontWeight: "500", fontSize: 12, color: colors.textSecondary, paddingBottom: 6 },
 
   // End states (saved offline / all done / on leave).
@@ -1077,17 +1098,18 @@ const styles = StyleSheet.create({
     alignItems: "center",
     gap: 16,
   },
-  beacon: { width: 76, height: 76, alignItems: "center", justifyContent: "center" },
+  // Bigger pin, smaller pulse: the rings now stay close to the disc instead of spreading across the card.
+  beacon: { width: 64, height: 64, alignItems: "center", justifyContent: "center" },
   beaconRing: {
     position: "absolute",
-    left: 3,
-    top: 3,
-    width: 70,
-    height: 70,
-    borderRadius: 35,
+    left: 4,
+    top: 4,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     borderWidth: 2,
   },
-  beaconCore: { width: 30, height: 30, borderRadius: 15, alignItems: "center", justifyContent: "center" },
+  beaconCore: { width: 50, height: 50, borderRadius: 25, alignItems: "center", justifyContent: "center" },
   geoBody: { flex: 1, minWidth: 0 },
   geoKicker: { ...typography.kicker, color: colors.panelHeroMuted },
   geoTitle: {
@@ -1099,8 +1121,10 @@ const styles = StyleSheet.create({
   },
   geoSub: { fontSize: 12, lineHeight: 16, color: colors.panelHeroMuted, marginTop: 2 },
   geoSubError: { color: "#FF9C9C" },
-  geoAside: { alignItems: "flex-end", gap: 8 },
+  // stretch: the refresh button takes the same width as the distance pill above it.
+  geoAside: { alignItems: "stretch", gap: 8 },
   geoChip: {
+    textAlign: "center",
     fontFamily: fontFamilies.display700,
     fontWeight: "700",
     fontSize: 15,
@@ -1114,33 +1138,34 @@ const styles = StyleSheet.create({
   },
   geoChipOut: { color: "#FF9C9C" },
   geoRefresh: {
-    width: 32,
-    height: 32,
-    borderRadius: 16,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: colors.panelHeroChip,
     alignItems: "center",
     justifyContent: "center",
   },
 
   // Presence photo row.
-  photoCard: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 12, paddingHorizontal: 14 },
+  // Two rows: who/what on top, one full-width button below (the single row was too crowded).
+  photoCard: { gap: 16, paddingVertical: 18, paddingHorizontal: 18 },
+  photoTop: { flexDirection: "row", alignItems: "center", gap: 14 },
   photoAvatar: {
-    width: 48,
-    height: 48,
-    borderRadius: 24,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
     backgroundColor: "#EEEAE5",
     alignItems: "center",
     justifyContent: "center",
     overflow: "hidden",
   },
-  photoAvatarImage: { width: 48, height: 48 },
+  photoAvatarImage: { width: 56, height: 56 },
   photoBody: { flex: 1, minWidth: 0 },
   photoTitle: { ...typography.cardTitle, color: colors.ink },
   photoSub: { fontSize: 12, color: colors.textSecondary, marginTop: 2 },
   softButton: {
-    height: 36,
+    height: 44,
     paddingHorizontal: 14,
-    borderRadius: 12,
+    borderRadius: 14,
     backgroundColor: "rgba(239,108,0,0.12)",
     borderWidth: 1,
     borderColor: "rgba(239,108,0,0.28)",

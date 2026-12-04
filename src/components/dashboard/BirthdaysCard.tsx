@@ -9,7 +9,7 @@ const when = (n: number) => (n === 0 ? "Today" : n === 1 ? "Tomorrow" : `In ${n}
 /** The next few birthdays in the organization, under the day's cards. Shows nothing until there is one to show. */
 export function BirthdaysCard() {
   const { data } = useBirthdays();
-  const items = (data ?? []).slice(0, 3);
+  const items = (data ?? []).slice(0, 2);
   if (items.length === 0) return null;
 
   return (
@@ -35,8 +35,8 @@ export function BirthdaysCard() {
 }
 
 const styles = StyleSheet.create({
-  card: { paddingHorizontal: 0, paddingVertical: 8 },
-  header: { paddingHorizontal: 16, paddingTop: 6 },
+  card: { paddingHorizontal: 4, paddingVertical: 12 },
+  header: { paddingHorizontal: 16, paddingTop: 4, paddingBottom: 4 },
   badge: { width: 38, height: 38, borderRadius: 19, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(23,19,15,0.06)" },
   badgeToday: { backgroundColor: "rgba(239,108,0,0.16)" },
   badgeText: { fontSize: 13, fontFamily: fontFamilies.semiBold, color: colors.ink },

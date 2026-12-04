@@ -319,9 +319,9 @@ export function ProfileScreen() {
               <Text style={styles.name} numberOfLines={2}>
                 {user?.name}
               </Text>
-              {user?.jobTitle || user?.department ? (
-                <Text style={styles.role} numberOfLines={2}>
-                  {[user?.jobTitle, user?.department].filter(Boolean).join(" · ")}
+              {user?.jobTitle ? (
+                <Text style={styles.role} numberOfLines={1}>
+                  {user.jobTitle}
                 </Text>
               ) : null}
               <Text style={styles.meta} numberOfLines={2}>
@@ -353,7 +353,7 @@ export function ProfileScreen() {
             label="Fingerprint"
             help={
               biometricAvailable
-                ? "Sign in and confirm check-in or check-out with your fingerprint instead of typing your PIN. Your face is still checked on every check-in."
+                ? "Use your fingerprint instead of typing your PIN."
                 : "Not available on this device"
             }
             value={biometricUnlockEnabled || fingerprintCheckinEnabled}
@@ -543,8 +543,8 @@ const styles = StyleSheet.create({
   viewerChangeButton: { marginTop: spacing.xl, alignSelf: "stretch" },
   identityText: { flex: 1, minWidth: 0 },
   name: { ...typography.h2, lineHeight: 28, color: colors.ink },
-  role: { fontSize: 13, lineHeight: 18, fontFamily: fontFamilies.semiBold, color: colors.accentText, marginTop: 2 },
-  meta: { fontSize: 12, lineHeight: 16, fontFamily: fontFamilies.regular, color: colors.textSecondary, marginTop: 2 },
+  role: { fontSize: 13, lineHeight: 18, fontFamily: fontFamilies.semiBold, color: colors.accentText, marginTop: 4 },
+  meta: { fontSize: 11, lineHeight: 16, fontFamily: fontFamilies.regular, color: colors.textSecondary, marginTop: 8 },
   statRow: { flexDirection: "row", gap: 10 },
   statCell: {
     minWidth: 0,

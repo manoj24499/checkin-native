@@ -10,7 +10,7 @@ export function AutoCheckoutNotice({ onDismiss }: { onDismiss: () => void }) {
       <View style={styles.textWrap}>
         <Text style={styles.headline}>Checked out automatically</Text>
         <Text style={styles.subline}>
-          You left the office area without a permission, so you were checked out. Check in again when you are back at the office.
+          You were away from the office area for 20 minutes without a permission, so you were checked out. Check in again when you are back at the office.
         </Text>
         <Pressable onPress={onDismiss} accessibilityRole="button" hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }} style={styles.dismiss}>
           <Text style={styles.dismissText}>Dismiss</Text>

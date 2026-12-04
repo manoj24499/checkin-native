@@ -33,7 +33,6 @@ export interface EmployeeSummary {
   // backends don't send it, which reads as "nothing to ask".
   needsDateOfBirth?: boolean;
   // Set by the admin only; shown read-only.
-  department?: string | null;
   jobTitle?: string | null;
 }
 

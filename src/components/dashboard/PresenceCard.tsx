@@ -64,7 +64,7 @@ interface PresenceCardProps {
    * open and not paused, the time since `liveSince` (epoch ms). */
   transit?: { baseMs: number; liveSince: number | null };
   /** IN AT / MODE / RANGE row under the gauge. */
-  stats?: { inAt: string; mode: string; range: string; rangeWarn?: boolean };
+  stats?: { inAt: string; mode: string; modeLabel?: string; range: string; rangeWarn?: boolean };
   /** Quick tiles at the bottom of the panel (4 per row; 5+ wrap into rows of 3). */
   actions?: (ActionTileProps & { key?: string })[];
 }
@@ -417,7 +417,7 @@ export function PresenceCard({
       {stats ? (
         <StatRow>
           <StatBox label="In at" value={stats.inAt} />
-          <StatBox label="Mode" value={stats.mode} />
+          <StatBox label={stats.modeLabel ?? "Mode"} value={stats.mode} />
           <StatBox label="Range" value={stats.range} valueStyle={stats.rangeWarn ? styles.rangeWarn : undefined} />
         </StatRow>
       ) : null}
