@@ -19,9 +19,13 @@ interface AttendanceSessionState {
   // only ever logged via console.warn — the employee saw check-in succeed
   // with no indication location sharing wasn't actually working.
   trackingWarning: string | null;
+  // Set when the server ended the session on its own ("LEFT_AREA": checked out for leaving the office area), so the
+  // dashboard can say why. Persisted: it usually happens while the app is in the background.
+  sessionEndedReason: string | null;
   startTracking: (attendanceId: string, checkedInAt: string) => void;
   stopTracking: () => void;
   setTrackingWarning: (warning: string | null) => void;
+  setSessionEndedReason: (reason: string | null) => void;
 }
 
 export const useAttendanceSessionStore = create<AttendanceSessionState>()(
@@ -31,11 +35,13 @@ export const useAttendanceSessionStore = create<AttendanceSessionState>()(
       checkedInAt: null,
       isTracking: false,
       trackingWarning: null,
+      sessionEndedReason: null,
       startTracking: (attendanceId, checkedInAt) =>
-        set({ activeAttendanceId: attendanceId, checkedInAt, isTracking: true, trackingWarning: null }),
+        set({ activeAttendanceId: attendanceId, checkedInAt, isTracking: true, trackingWarning: null, sessionEndedReason: null }),
       stopTracking: () =>
         set({ activeAttendanceId: null, checkedInAt: null, isTracking: false, trackingWarning: null }),
       setTrackingWarning: (trackingWarning) => set({ trackingWarning }),
+      setSessionEndedReason: (sessionEndedReason) => set({ sessionEndedReason }),
     }),
     {
       name: "checkin.attendanceSession",
@@ -44,6 +50,7 @@ export const useAttendanceSessionStore = create<AttendanceSessionState>()(
         activeAttendanceId: state.activeAttendanceId,
         checkedInAt: state.checkedInAt,
         isTracking: state.isTracking,
+        sessionEndedReason: state.sessionEndedReason,
       }),
     },
   ),

@@ -53,6 +53,16 @@ export const attendanceService = {
     return apiClient.get<{ requests: OvertimeRequest[] }>(endpoints.overtime).then((r) => r.data.requests);
   },
 
+  /** Withdraws a pending permission, or an approved one that hasn't started yet. */
+  cancelTimedPermission(id: string) {
+    return apiClient.delete(endpoints.timedPermissionItem(id)).then(() => undefined);
+  },
+
+  /** Withdraws an overtime request that hasn't been closed out at check-out yet. */
+  cancelOvertime(id: string) {
+    return apiClient.delete(endpoints.overtimeItem(id)).then(() => undefined);
+  },
+
   /** Self-declared, takes effect immediately — see the type's own comment. */
   requestOvertime(payload: OvertimeRequestInput) {
     return apiClient.post<OvertimeRequest>(endpoints.overtime, payload).then((r) => r.data);

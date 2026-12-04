@@ -54,3 +54,15 @@ export type FaceEnrollResult =
   | { status: "enrolled" }
   | { status: "failed"; message?: string }
   | { status: "unavailable"; message?: string };
+
+/** One upcoming birthday in the organization (day and month only; the year is never sent). */
+export interface Birthday {
+  id: string;
+  name: string;
+  initials: string;
+  /** "12 Dec" */
+  dateLabel: string;
+  /** 0 = today. */
+  inDays: number;
+  isYou: boolean;
+}

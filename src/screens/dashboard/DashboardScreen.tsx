@@ -31,6 +31,8 @@ import {
   LeaveBalanceCard,
   PendingSyncCard,
   ReimbursementCard,
+  BirthdaysCard,
+  AutoCheckoutNotice,
 } from "@/components/dashboard";
 import {
   useAuth,
@@ -93,10 +95,17 @@ export function DashboardScreen() {
   const navigation = useNavigation<Nav>();
   const isTracking = useAttendanceSessionStore((s) => s.isTracking);
   const trackingWarning = useAttendanceSessionStore((s) => s.trackingWarning);
+  // Set when the server checked the employee out for leaving the office area (see locationTracking).
+  const sessionEndedReason = useAttendanceSessionStore((s) => s.sessionEndedReason);
   // Server status with anything saved offline (not yet sent) applied on top —
   // see useEffectiveAttendanceStatus. `statusQuery` stays the raw server query.
   const effective = useEffectiveAttendanceStatus(user?.employeeCode);
   const statusQuery = effective.query;
+  // Pick up the automatic check-out at once instead of waiting for the next poll.
+  const refetchStatus = statusQuery.refetch;
+  useEffect(() => {
+    if (sessionEndedReason) void refetchStatus();
+  }, [sessionEndedReason, refetchStatus]);
   // Computed off statusQuery.data directly (not the `status` var below,
   // which is only derived after the loading/error guards) — this hook call
   // must stay unconditional, so it can't wait for those guards to pass.
@@ -456,6 +465,12 @@ export function DashboardScreen() {
           </Rise>
         ) : null}
 
+        {sessionEndedReason === "LEFT_AREA" && !sessionOpen ? (
+          <Rise delay={150}>
+            <AutoCheckoutNotice onDismiss={() => useAttendanceSessionStore.getState().setSessionEndedReason(null)} />
+          </Rise>
+        ) : null}
+
         {!checkedIn && todayLeave ? (
           <Rise delay={200}>
             <LeaveNoticeCard type={todayLeave.type} />
@@ -562,6 +577,10 @@ export function DashboardScreen() {
 
         <Rise delay={450}>
           <LeaveBalanceCard onPress={() => tabs()?.navigate("Requests", { tab: "leave" })} />
+        </Rise>
+
+        <Rise delay={480}>
+          <BirthdaysCard />
         </Rise>
 
         {isFieldWorker ? (

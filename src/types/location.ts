@@ -19,5 +19,7 @@ export interface LocationPingRequest {
 
 export interface LocationPingResponse {
   tracking: boolean;
+  /** Why the server ended the session when `tracking` is false: "LEFT_AREA" = checked out automatically for leaving the office area. */
+  reason?: string | null;
   error?: string;
 }

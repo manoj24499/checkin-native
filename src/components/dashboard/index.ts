@@ -13,3 +13,5 @@ export { LeaveBalanceCard } from "./LeaveBalanceCard";
 export { RecentHistoryCard } from "./RecentHistoryCard";
 export { PendingSyncCard } from "./PendingSyncCard";
 export { ReimbursementCard } from "./ReimbursementCard";
+export { BirthdaysCard } from "./BirthdaysCard";
+export { AutoCheckoutNotice } from "./AutoCheckoutNotice";

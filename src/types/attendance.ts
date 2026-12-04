@@ -307,6 +307,8 @@ export interface TimeOffRequest {
   status: TimeOffRequestStatus;
   // Only ever set alongside a REJECTED decision.
   reviewNote: string | null;
+  // Leave the admin entered for the employee: it can't be cancelled from the phone. Absent on an older server.
+  markedByAdmin?: boolean;
 }
 
 export interface TimeOffRequestInput {

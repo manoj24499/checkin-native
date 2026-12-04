@@ -24,6 +24,8 @@ import {
   useLeaveRequests,
   useHolidays,
   useCancelLeaveRequest,
+  useCancelTimedPermission,
+  useCancelOvertime,
   useTimedPermissions,
   useOvertimeStatus,
   useLateArrivals,
@@ -224,6 +226,8 @@ export function RequestsScreen() {
   const lateArrivalsQuery = useLateArrivals(true);
   const meetingsQuery = useMeetings(true);
   const cancelMeeting = useCancelMeeting();
+  const cancelPermission = useCancelTimedPermission();
+  const cancelOvertime = useCancelOvertime();
 
   // This tab stays mounted, so without this an admin's approval only shows up on the next 30 s poll
   // (and pull-to-refresh used to reload leave only). Refresh everything whenever the tab is opened.
@@ -250,6 +254,8 @@ export function RequestsScreen() {
 
   const balances = leaveQuery.data?.balances ?? [];
   const leaveRequests = leaveQuery.data?.requests ?? [];
+  // Today's date in India, as the server counts it: approved leave can be cancelled until its first day.
+  const istTodayKey = new Date(Date.now() + 5.5 * 3600_000).toISOString().slice(0, 10);
   const pendingLeaveCount = leaveRequests.filter((r) => r.status === "PENDING").length;
   const todayKey = new Date().toISOString().slice(0, 10);
   const upcomingHolidays = (holidaysQuery.data ?? []).filter((h: PublicHoliday) => h.date.slice(0, 10) >= todayKey);
@@ -270,6 +276,21 @@ export function RequestsScreen() {
       setCancelError(getErrorMessage(error, "Couldn't cancel that request."));
     } finally {
       setCancellingId(null);
+    }
+  };
+
+  // Permission and overtime cancels share one busy id and one error line (the lists are on different tabs).
+  const [cancellingOtherId, setCancellingOtherId] = useState<string | null>(null);
+  const [otherError, setOtherError] = useState<string | null>(null);
+  const handleCancelOther = async (id: string, run: (id: string) => Promise<unknown>) => {
+    setCancellingOtherId(id);
+    setOtherError(null);
+    try {
+      await run(id);
+    } catch (error) {
+      setOtherError(getErrorMessage(error, "Couldn't cancel that request."));
+    } finally {
+      setCancellingOtherId(null);
     }
   };
 
@@ -371,7 +392,7 @@ export function RequestsScreen() {
                       {r.status === "REJECTED" && r.reviewNote ? (
                         <Text style={[styles.rqMeta, styles.reviewNote]}>“{r.reviewNote}”</Text>
                       ) : null}
-                      {r.status === "PENDING" ? (
+                      {r.status === "PENDING" || (r.status === "APPROVED" && !r.markedByAdmin && r.startDate.slice(0, 10) >= istTodayKey) ? (
                         <Pressable
                           onPress={() => handleCancelLeave(r.id)}
                           disabled={cancellingId === r.id}
@@ -380,7 +401,7 @@ export function RequestsScreen() {
                           style={styles.cancelBtn}
                         >
                           <Text style={styles.cancelLink}>
-                            {cancellingId === r.id ? "Cancelling…" : "Cancel request"}
+                            {cancellingId === r.id ? "Cancelling…" : r.status === "APPROVED" ? "Cancel leave" : "Cancel request"}
                           </Text>
                         </Pressable>
                       ) : null}
@@ -431,6 +452,7 @@ export function RequestsScreen() {
           />
 
           <ListKicker delay={220}>Permission windows</ListKicker>
+          {otherError ? <Text style={styles.errorText}>{otherError}</Text> : null}
           {permissions.length === 0 ? (
             <Rise delay={280}>
               <EmptyState title="Nothing here yet" message="Requests you submit show up here." />
@@ -445,6 +467,17 @@ export function RequestsScreen() {
                   <StatusBadge label={PERMISSION_STATUS_LABEL[p.status]} tone={PERMISSION_STATUS_TONE[p.status]} />
                 </View>
                 <Text style={styles.rqMeta}>{formatDateWithWeekday(p.startTime)}</Text>
+                {p.status === "pending" || (p.status === "scheduled" && new Date(p.startTime).getTime() > Date.now()) ? (
+                  <Pressable
+                    onPress={() => handleCancelOther(p.id, cancelPermission.mutateAsync)}
+                    disabled={cancellingOtherId === p.id}
+                    accessibilityRole="button"
+                    hitSlop={{ top: 10, bottom: 10 }}
+                    style={styles.cancelBtn}
+                  >
+                    <Text style={styles.cancelLink}>{cancellingOtherId === p.id ? "Cancelling…" : "Cancel permission"}</Text>
+                  </Pressable>
+                ) : null}
               </RequestCard>
             ))
           )}
@@ -462,6 +495,7 @@ export function RequestsScreen() {
           />
 
           <ListKicker delay={220}>Overtime</ListKicker>
+          {otherError ? <Text style={styles.errorText}>{otherError}</Text> : null}
           {overtimeRequests.length === 0 ? (
             <Rise delay={280}>
               <EmptyState title="Nothing here yet" message="Requests you submit show up here." />
@@ -474,6 +508,17 @@ export function RequestsScreen() {
                   <StatusBadge label={OVERTIME_STATUS_LABEL[r.status]} tone={OVERTIME_STATUS_TONE[r.status]} />
                 </View>
                 <Text style={styles.rqMeta}>{r.reason}</Text>
+                {r.active && r.status !== "REJECTED" ? (
+                  <Pressable
+                    onPress={() => handleCancelOther(r.id, cancelOvertime.mutateAsync)}
+                    disabled={cancellingOtherId === r.id}
+                    accessibilityRole="button"
+                    hitSlop={{ top: 10, bottom: 10 }}
+                    style={styles.cancelBtn}
+                  >
+                    <Text style={styles.cancelLink}>{cancellingOtherId === r.id ? "Cancelling…" : "Cancel overtime"}</Text>
+                  </Pressable>
+                ) : null}
               </RequestCard>
             ))
           )}

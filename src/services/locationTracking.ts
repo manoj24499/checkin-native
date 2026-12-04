@@ -321,6 +321,8 @@ TaskManager.defineTask(LOCATION_TRACKING_TASK, async ({ data, error }) => {
     if (!result.tracking) {
       await stopLocationTracking();
       useAttendanceSessionStore.getState().stopTracking();
+      // The server checked the employee out for leaving the office area: remember why, so the dashboard explains it.
+      if (result.reason === "LEFT_AREA") useAttendanceSessionStore.getState().setSessionEndedReason("LEFT_AREA");
       return;
     }
     // Signal is back: send whatever else piled up while it was down.

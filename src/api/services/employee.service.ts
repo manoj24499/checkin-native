@@ -2,6 +2,7 @@ import { apiClient } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
 import type {
   AttendanceHistoryPage,
+  Birthday,
   ChangePinRequest,
   ChangePinResponse,
   EmployeeProfile,
@@ -9,6 +10,11 @@ import type {
 } from "@/types";
 
 export const employeeService = {
+  /** The next few birthdays in the organization (day and month only). */
+  getBirthdays() {
+    return apiClient.get<{ birthdays: Birthday[] }>(endpoints.birthdays).then((r) => r.data.birthdays);
+  },
+
   getProfile() {
     return apiClient.get<EmployeeProfile>(endpoints.me).then((r) => r.data);
   },
