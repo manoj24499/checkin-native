@@ -319,6 +319,11 @@ export function ProfileScreen() {
               <Text style={styles.name} numberOfLines={2}>
                 {user?.name}
               </Text>
+              {user?.jobTitle || user?.department ? (
+                <Text style={styles.role} numberOfLines={2}>
+                  {[user?.jobTitle, user?.department].filter(Boolean).join(" · ")}
+                </Text>
+              ) : null}
               <Text style={styles.meta} numberOfLines={2}>
                 {user?.employeeCode} · {user?.email}
               </Text>
@@ -538,6 +543,7 @@ const styles = StyleSheet.create({
   viewerChangeButton: { marginTop: spacing.xl, alignSelf: "stretch" },
   identityText: { flex: 1, minWidth: 0 },
   name: { ...typography.h2, lineHeight: 28, color: colors.ink },
+  role: { fontSize: 13, lineHeight: 18, fontFamily: fontFamilies.semiBold, color: colors.accentText, marginTop: 2 },
   meta: { fontSize: 12, lineHeight: 16, fontFamily: fontFamilies.regular, color: colors.textSecondary, marginTop: 2 },
   statRow: { flexDirection: "row", gap: 10 },
   statCell: {

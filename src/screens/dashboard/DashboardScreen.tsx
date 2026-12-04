@@ -391,6 +391,11 @@ export function DashboardScreen() {
               <Text style={styles.greeting} numberOfLines={1}>
                 {user?.name?.split(" ")[0] ?? "there"}
               </Text>
+              {user?.jobTitle || user?.department ? (
+                <Text style={styles.roleLine} numberOfLines={1}>
+                  {[user?.jobTitle, user?.department].filter(Boolean).join(" · ")}
+                </Text>
+              ) : null}
             </View>
           </View>
           <IconButton
@@ -603,6 +608,7 @@ const styles = StyleSheet.create({
   headerText: { flex: 1, minWidth: 0 },
   greetingKicker: { marginBottom: 0 },
   greeting: { ...typography.h2, lineHeight: 28, color: colors.ink },
+  roleLine: { ...typography.caption, fontSize: 12, color: colors.textSecondary, marginTop: 1 },
   listCard: { paddingVertical: 6, paddingHorizontal: 16 },
   listHeader: { marginTop: 0, marginBottom: 0, marginHorizontal: 0, paddingTop: 10, paddingBottom: 2 },
   segmentError: { ...typography.caption, color: colors.danger, marginTop: spacing.xs },

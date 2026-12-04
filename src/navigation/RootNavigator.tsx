@@ -12,7 +12,6 @@ import { AppTabs } from "./AppTabs";
 import { BiometricLockScreen } from "@/screens/auth/BiometricLockScreen";
 import { FaceEnrollmentScreen } from "@/screens/auth/FaceEnrollmentScreen";
 import { DateOfBirthScreen } from "@/screens/auth/DateOfBirthScreen";
-import { WorkProfileScreen } from "@/screens/auth/WorkProfileScreen";
 
 // How often to verify the background location task is still actually
 // running while it's supposed to be — catches the OS silently killing it
@@ -185,11 +184,6 @@ export function RootNavigator() {
   // employee does the selfie first.
   if (user?.role === "EMPLOYEE" && user.needsDateOfBirth) {
     return <DateOfBirthScreen />;
-  }
-
-  // Then department and role, the same way (needsWorkProfile), so the two screens never stack.
-  if (user?.role === "EMPLOYEE" && user.needsWorkProfile) {
-    return <WorkProfileScreen />;
   }
 
   // AppTabs stays mounted at all times once authenticated — locking/
