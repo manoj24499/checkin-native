@@ -4,6 +4,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppState } from "react-native";
 import { locationService } from "@/api/services";
 import { useAttendanceSessionStore } from "@/store/attendanceSessionStore";
+import { markTrackingStartFailed, clearTrackingStartFailed } from "@/services/trackingReadiness";
 
 export const LOCATION_TRACKING_TASK = "checkin-location-tracking";
 
@@ -423,14 +424,16 @@ export async function startLocationTracking(attendanceId: string, checkedInAt: s
         },
       });
     } catch {
+      markTrackingStartFailed();
       useAttendanceSessionStore
         .getState()
         .setTrackingWarning(
-          "Location tracking couldn't start on this device. Try checking out and back in, or check your location settings.",
+          'Location tracking couldn\'t start. Set this app\'s location permission to "Allow all the time" in your phone settings, then tap Fix now.',
         );
       return;
     }
   }
+  clearTrackingStartFailed();
 
   useAttendanceSessionStore.getState().startTracking(attendanceId, checkedInAt);
 

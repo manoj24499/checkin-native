@@ -53,6 +53,8 @@ import {
 import { useHybridPromptStore } from "@/store/hybridPromptStore";
 import { useAttendanceSessionStore } from "@/store/attendanceSessionStore";
 import { startLocationTracking } from "@/services/locationTracking";
+import { trackingStartFailed } from "@/services/trackingReadiness";
+import { useTrackingFixStore } from "@/store/trackingFixStore";
 import { formatDuration, groupAttendanceByDay } from "@/utils/attendanceGrouping";
 import { getErrorMessage, isNetworkError } from "@/utils/errors";
 import { formatDistance } from "@/utils/geo";
@@ -261,6 +263,8 @@ export function DashboardScreen() {
     setEnablingSharing(true);
     await startLocationTracking(activeCheckIn.id, activeCheckIn.timestamp);
     setEnablingSharing(false);
+    // Android refused to start: the phone's permission isn't really "Allow all the time". Take the employee to the fix.
+    if (trackingStartFailed()) useTrackingFixStore.getState().show();
   };
 
   const handleSwitchSegment = async (mode: WorkSegmentMode) => {

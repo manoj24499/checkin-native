@@ -16,6 +16,22 @@ export interface TrackingReadiness {
 }
 
 /**
+ * Set when Android refused to start background location even though the permission query said "granted"
+ * (seen when the phone's setting is "Allow only while using the app": the query can still report granted).
+ * A failed start is the one signal that can't be wrong, so while it is set "Allow all the time" counts as missing.
+ */
+let startFailed = false;
+export function markTrackingStartFailed() {
+  startFailed = true;
+}
+export function clearTrackingStartFailed() {
+  startFailed = false;
+}
+export function trackingStartFailed() {
+  return startFailed;
+}
+
+/**
  * What the phone must allow for a field worker's route to keep recording while the
  * phone is in a pocket. Used at check-in and from the "Fix now" prompt.
  */
@@ -30,16 +46,19 @@ export async function checkTrackingReadiness(): Promise<TrackingReadiness> {
     batteryRestricted = await Battery.isBatteryOptimizationEnabledAsync().catch(() => false);
   }
   const foreground = fg?.status === "granted";
-  const background = bg?.status === "granted";
+  const background = bg?.status === "granted" && !startFailed;
   return { foreground, background, batteryRestricted, ok: foreground && background && !batteryRestricted };
 }
 
 /** Asks for "Allow all the time"; if the system won't show its prompt any more, opens the app's settings page. */
 export async function requestAlwaysLocation(): Promise<void> {
-  const fg = await Location.requestForegroundPermissionsAsync();
-  if (fg.status === "granted") {
-    const bg = await Location.requestBackgroundPermissionsAsync();
-    if (bg.status === "granted") return;
+  // After a failed start the system's "granted" can't be trusted and it won't show a prompt anyway: go to Settings.
+  if (!startFailed) {
+    const fg = await Location.requestForegroundPermissionsAsync();
+    if (fg.status === "granted") {
+      const bg = await Location.requestBackgroundPermissionsAsync();
+      if (bg.status === "granted") return;
+    }
   }
   await Linking.openSettings();
 }

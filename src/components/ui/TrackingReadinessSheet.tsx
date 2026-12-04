@@ -6,6 +6,8 @@ import { Icon } from "./Icon";
 import { useTrackingFixStore } from "@/store/trackingFixStore";
 import {
   checkTrackingReadiness,
+  clearTrackingStartFailed,
+  trackingStartFailed,
   openBatterySettings,
   requestAlwaysLocation,
   type TrackingReadiness,
@@ -57,6 +59,14 @@ export function TrackingReadinessSheet() {
   const [state, setState] = useState<TrackingReadiness | null>(null);
 
   const recheck = useCallback(async () => {
+    // Back from Settings after a failed start: try starting for real; only that proves the permission is now right.
+    if (trackingStartFailed()) {
+      const s = useAttendanceSessionStore.getState();
+      if (s.activeAttendanceId && s.checkedInAt) {
+        clearTrackingStartFailed();
+        await startLocationTracking(s.activeAttendanceId, s.checkedInAt);
+      }
+    }
     const next = await checkTrackingReadiness();
     setState(next);
     // Everything is fine now: make sure tracking is actually running again.
