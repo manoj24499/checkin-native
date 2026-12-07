@@ -3,8 +3,8 @@
 One file for all changes. Each date has its own section, **oldest at the top, newest at the bottom**.
 Use it to answer "did anything change around the time this bug started?".
 
-This folder has no git history (`checkin-native` is not a git repository), so entries are based on file dates and on
-backend changes that affect the app. If the app moves into git, add the commit hash to each entry.
+Until 3 Dec this folder had no git history here, so the entries up to then were based on file dates. It is now a git
+repository (`main`); from 4 Dec entries list commit hashes. Entries also cover backend changes that affect the app.
 
 **How to add a new entry:** scroll to the bottom, add a `## YYYY-MM-DD` heading, write what changed in the app (files
 touched), any backend change that changes the app's behaviour, and which `DOCUMENTATION.md` sections you updated.
@@ -54,3 +54,87 @@ unused `me/date-of-birth`), § 25 (troubleshooting rows), § 26 (date of birth i
 
 **Docs sections updated:** header, § 19 (new block for 30 Nov – 3 Dec), § 25 (2 rows: automatic check-out, 5-minute
 warning), § 26 (`LEFT_AREA` ignored).
+
+> **Correction (added 4 Dec):** "App code: no changes" above was wrong. The app commit below (1 Dec) was not in this
+> folder when the entry was written. The rows saying the app has no "Check in again" and doesn't use `needsDateOfBirth`
+> were wrong from 1 Dec, and "`LEFT_AREA` ignored" stopped being true on 4 Dec (see 2026-12-04).
+
+### 2026-12-01 — app commit (inside the range above)
+
+| Time (IST) | Commit | Author | Message |
+|---|---|---|---|
+| 13:31 | `4e24e92` | manoj24499 | app birthday date added and multiple checkins (merged by `7e8a2c6`, 13:32) |
+
+- **Date of birth screen** (`src/screens/auth/DateOfBirthScreen.tsx`, `hooks/useSaveDateOfBirth.ts`): blocking "When's your
+  birthday?" shown by `RootNavigator` while `user.needsDateOfBirth` (after the face gate). Sends
+  `POST /api/mobile/me/date-of-birth` once, then refreshes the profile.
+- **"Check in again"** (RESUME): when `/api/kiosk/status` says `canResume`, Dashboard's main button reads "Check in again"
+  and `CheckInOutScreen` shows the check-in form (title "Check in again") sending `action: "RESUME"`
+  (`ResumeScanRequest` in `types/attendance.ts`). Live only — offline shows "Connection needed".
+- Files: `RootNavigator.tsx`, `CheckInOutScreen.tsx`, `DashboardScreen.tsx`, `PresenceCard.tsx` (`primaryLabel`),
+  `useCheckInOut.ts`, `attendance.service.ts`, `employee.service.ts`, `endpoints.ts`, `types/attendance.ts`, `types/employee.ts`.
+- Docs: § 8, § 11, § 17, § 18, § 19, § 26.
+
+## 2026-12-03 (late)
+
+| Time (IST) | Commit | Author | Message |
+|---|---|---|---|
+| 16:05 | `f79930b` | sakthi5 | Docs updated |
+| 16:06 | `4c47ca4` | manoj24499 | work profile added |
+
+- `4c47ca4` added a blocking **`WorkProfileScreen`** ("Where do you work?") asking the employee for department and role
+  (`useSaveWorkProfile`, `POST /api/mobile/me/work-profile`, shown while `needsWorkProfile`). **Removed the next day**
+  (`496922d`) — the role is now set by the admin only.
+
+## 2026-12-04
+
+| Time (IST) | Commit | Author | Message |
+|---|---|---|---|
+| 13:00 | `0978869` | manoj24499 | added upcoming bday, cancel button for requests |
+| 13:07 | `496922d` | manoj24499 | dept and role admin can only set |
+| 16:57 | `8d18e45` | manoj24499 | department removed and other UI changed |
+| 18:08 | `570a1c1` | manoj24499 | location error fix |
+
+**App changes:**
+- **Upcoming birthdays** card on Home (`BirthdaysCard.tsx`, `useBirthdays`, `GET /api/mobile/me/birthdays`): 3 people,
+  then **2** in `8d18e45`. Day and month only.
+- **Automatic check-out explained:** `locationTracking.ts` now stores `reason: "LEFT_AREA"` as `sessionEndedReason`
+  (persisted in `attendanceSessionStore`, cleared on the next check-in); Home shows `AutoCheckoutNotice` "Checked out
+  automatically" with Dismiss and refetches the status. Text changed in `8d18e45` to "…away from the office area for
+  20 minutes…".
+- **Cancel buttons** in Requests: "Cancel leave" for approved leave not entered by the admin, until its first day;
+  "Cancel permission" (pending, or scheduled and not started) → `DELETE /api/mobile/me/timed-permission/:id`;
+  "Cancel overtime" (active, not rejected) → `DELETE /api/mobile/me/overtime/:id` (`useCancelRequests.ts`).
+  New `markedByAdmin` on leave requests.
+- **Role:** `WorkProfileScreen` and `useSaveWorkProfile` removed (`496922d`). Home and Profile show the role under the
+  name, read-only — first "role · department", then **role only** (`8d18e45`, `department` removed from the type).
+- `8d18e45` also: Home's RANGE reading re-read every 45 s while a session is open and on return to the app
+  (`useGeofence(target, pollMs)`); HYBRID stat box labelled "Now at"; fingerprint PIN re-checked when the CheckIn tab
+  gets focus or the app returns, and saved after a PIN verified locally (offline); check-in screen layout (kicker on its
+  own line, bigger pin with smaller pulse, two-row photo card, "Retake photo"); Leave balance and chart card spacing;
+  fingerprint toggle text "Use your fingerprint instead of typing your PIN."; `.eas-build.log` updated.
+- **"Location tracking couldn't start" fix** (`570a1c1`): on some Android phones the permission check says
+  "granted" while the setting is really "Allow only while using the app", so tracking failed to start and the app
+  kept saying everything was fine. Now a failed start is remembered (`markTrackingStartFailed()` in
+  `trackingReadiness.ts`, in memory only), and while it is set "Allow all the time" counts as missing:
+  - Home opens the tracking fix sheet straight away (`useTrackingFixStore().show()`).
+  - The fix button goes straight to the phone's Settings instead of asking for permission again (no prompt would
+    appear anyway).
+  - Back from Settings, `TrackingReadinessSheet` tries to start tracking for the open session; only a real start
+    clears the flag (`clearTrackingStartFailed()`).
+  - New error text: 'Location tracking couldn't start. Set this app's location permission to "Allow all the time"
+    in your phone settings, then tap Fix now.'
+
+**Backend changes that change what the app sees** (details: `../org-check-in/changelog/CHANGELOG.md`, 2026-12-03 / 2026-12-04):
+
+| Backend change | Effect in the app | Where in the app |
+|---|---|---|
+| OFFICE auto check-out only after **20 min continuously outside** (was 3 readings) | Fewer surprise check-outs; notice and push say 20 minutes | `AutoCheckoutNotice.tsx` (hard-coded "20 minutes") |
+| `GET /api/mobile/me` sends `jobTitle` (admin-only); `department` / work-profile route removed | Role line on Home and Profile | `DashboardScreen.tsx`, `ProfileScreen.tsx` |
+| **Data update (4 Dec):** 30 employees got their job titles from the admin's role list | Their role now shows under their name | — |
+| New `GET /api/mobile/me/birthdays`; `leave-requests` sends `markedByAdmin` | Birthdays card; cancel rule for approved leave | `BirthdaysCard.tsx`, `RequestsScreen.tsx` |
+| "Check in again" also on the web kiosk | Same `canResume` rule as the app | — |
+
+**Docs sections updated:** header (and correction of "no app code changes since 25 Nov"), § 8, § 11, § 17, § 17.1
+(Dashboard), § 17.2 (Profile, Requests), § 18, § 19 (corrections + new 3–4 Dec block), § 20, § 24, § 25, § 26;
+for `570a1c1`: header, § 12, § 25, § 26. No backend changes after `315fb3c`.
