@@ -3,7 +3,10 @@
 > Purpose of this file: anyone opening this folder should be able to understand **what the app does, what
 > technology it uses, how each part works, and where to look when something breaks**.
 >
-> Last updated: 3 Dec 2026 (no app code changes since 25 Nov; updated for backend changes of 26 Nov and 30 Nov – 3 Dec, see § 19). Read [§ 1 – Note on older docs](#1-note-on-older-docs) first.
+> Last updated: 4 Dec 2026 (covers app commits up to `570a1c1`, 4 Dec 2026: date of birth screen and "Check in again" (1 Dec),
+> upcoming birthdays, automatic check-out notice, cancel buttons, role line, "tracking couldn't start" fix (4 Dec); and the backend changes of 26 Nov – 4 Dec, see § 19).
+> Correction: the 28 Nov and 3 Dec updates said "no app code changes since 25 Nov". That was wrong: commit `4e24e92`
+> (1 Dec) had not been pulled into this folder when they were written. Read [§ 1 – Note on older docs](#1-note-on-older-docs) first.
 > **What changed and when:** see [`changelog/CHANGELOG.md`](changelog/CHANGELOG.md) — one file, a section per date, newest at the bottom. Backend history: [`../org-check-in/changelog/CHANGELOG.md`](../org-check-in/changelog/CHANGELOG.md).
 
 ---
@@ -282,6 +285,7 @@ RootNavigator
 │    Welcome → Login | ResetPin | SetupPin
 │    (Login with temp PIN → SetupPin;  SetupPin/ResetPin → back to Login pre-filled)
 ├─ signed in, EMPLOYEE without face enrolled (and not exempt) → FaceEnrollmentScreen (blocking)
+├─ signed in, EMPLOYEE with needsDateOfBirth → DateOfBirthScreen (blocking, since 1 Dec; after the face gate)
 └─ signed in → AppTabs  (+ TrackingReadinessSheet, + BiometricLockScreen overlay when locked)
      ├─ Dashboard (Home stack): DashboardHome, LiveMap (modal), TodaysPlaces, Navigate (modal),
      │                          Reimbursement, Notifications
@@ -392,6 +396,16 @@ Header `X-Client-Action: SLIDE_TO_CONFIRM` (or `OFFLINE_SYNC` from the queue).
 - **409 "already checked in/out"** → refreshes status and goes to Dashboard.
 - **Network error** while online → saved to the offline queue (if org enabled offline).
 - Fingerprint PIN rejected by server → saved PIN is cleared; user types PIN again.
+- **Fingerprint PIN (since 4 Dec, `8d18e45`):** whether a saved PIN exists is re-checked whenever the CheckIn tab gets focus
+  or the app comes back to the foreground (before, only on first mount, so a newly saved PIN appeared only after a restart).
+  A PIN that matches the local verifier is also saved for fingerprint use, so an offline check-in doesn't leave the next
+  one without the fingerprint option.
+- **"Check in again" (since 1 Dec, `4e24e92`):** when today's check-in and check-out both exist and `/api/kiosk/status`
+  says `canResume: true`, the Dashboard button reads "Check in again" and CheckInOutScreen shows the normal check-in form
+  (title "Check in again") instead of "all done". It sends the same body with `action: "RESUME"` (`ResumeScanRequest`);
+  the server reopens the day and records the time away as a break. **Live only:** offline (or with queued items) →
+  "Connection needed — Checking in again needs an internet connection…"; a network error is not saved to the offline queue.
+  Older servers that don't send `canResume` read as "no".
 - Errors shown in `IssueDialog` using the server's `{error}` message.
 
 ---
@@ -417,6 +431,12 @@ Header `X-Client-Action: SLIDE_TO_CONFIRM` (or `OFFLINE_SYNC` from the queue).
   else shows a `trackingWarning` on the PresenceCard.
 - **Tracking readiness** (`src/services/trackingReadiness.ts` + `TrackingReadinessSheet`): checks foreground
   permission, "Allow all the time" background permission and Android battery optimisation; deep-links to settings.
+  **Since 4 Dec (`570a1c1`):** if starting tracking fails, `locationTracking.ts` calls `markTrackingStartFailed()` (an
+  in-memory flag). While it is set, background permission counts as missing even if Android reports "granted" (this
+  happens with "Allow only while using the app"). Home opens the fix sheet, the fix button goes straight to Settings,
+  and back from Settings the sheet starts tracking again for the open session. A successful start clears the flag.
+  Message: 'Location tracking couldn't start. Set this app's location permission to "Allow all the time" in your
+  phone settings, then tap Fix now.'
 - Profile "Live location" toggle off → tracking never starts.
 
 ---
@@ -502,6 +522,7 @@ Only active when the organization enables it (`offlineCheckInEnabled` in `/api/k
 | `auth/SetupPinScreen.tsx` | First PIN (identity → choose 6–10 digits → confirm) | `/api/mobile/set-initial-pin` |
 | `auth/ResetPinScreen.tsx` | Admin one-time code → new PIN | `/api/mobile/pin-reset/*` |
 | `auth/FaceEnrollmentScreen.tsx` | Mandatory selfie enrollment | `/api/mobile/me/face-enroll` |
+| `auth/DateOfBirthScreen.tsx` (since 1 Dec) | Blocking "When's your birthday?" (day / month / year) until `needsDateOfBirth` is false; accepted once (later changes are the admin's); "Wrong account? Sign out" link | `POST /api/mobile/me/date-of-birth`, then `refreshProfile()` |
 | `auth/BiometricLockScreen.tsx` | Lock overlay | biometrics service |
 | `checkin/CheckInOutScreen.tsx` | Check in / out (see § 11) | `/api/kiosk/scan` |
 | `dashboard/DashboardScreen.tsx` | Home: PresenceCard (timer, gauge, tracking status), leave/permission/overtime status, segment cards, field cards, pending sync, late notice, weekly hours, leave balance, reimbursement | many hooks |
@@ -627,6 +648,17 @@ not enrolled and the employee is not exempt. The screen never navigates itself; 
   back online.", "Couldn't update your place. Please try again.".
 - "Turn on sharing" calls `startLocationTracking(id, timestamp)`; it never throws — problems appear as `trackingWarning`
   in `PresenceCard`.
+- **Since 1 Dec:** main button "Check in again" when `canResume` (§ 11).
+- **Since 4 Dec:**
+  - **Role line** under the name: `user.jobTitle` from `GET /api/mobile/me`, read-only (only an admin sets it; hidden when empty).
+  - **`AutoCheckoutNotice`** (red card "Checked out automatically — You were away from the office area for 20 minutes
+    without a permission, so you were checked out. Check in again when you are back at the office.", Dismiss) while
+    `sessionEndedReason === "LEFT_AREA"` and no session is open. Setting the reason also refetches the status at once.
+  - **`BirthdaysCard`** "Upcoming birthdays" at the bottom: next **2** (was 3 in `0978869`) from `GET /api/mobile/me/birthdays`,
+    initials or 🎂 today, "You" for yourself, "Today" / "Tomorrow" / "In N days". Hidden when the list is empty.
+  - While a session is open the RANGE reading in `PresenceCard` is refreshed every **45 s** and on return to the
+    foreground (`useGeofence(target, 45_000)`; before, a single reading from when the screen opened).
+  - HYBRID, checked in: the stat box is labelled **"Now at"** (Office / Home / Transit) instead of "Mode".
 
 **`history/AttendanceHistoryScreen.tsx`** — `Profile` tab → `History` (Dashboard opens it with `navigate("Profile", {screen:"History"})`)
 - Month calendar ("Next month" disabled on the current month), stats Days / Hours / Avg in / Outside, day pill
@@ -696,6 +728,8 @@ Every file below was read in full. Same rule as § 17.1: no `console.*` calls, e
 
 **`profile/ProfileScreen.tsx`** — Profile tab root
 - Avatar (tap → full-screen viewer or change-photo sheet; gallery quality 0.6), name, code, email, work mode (FIELD shown as "Anywhere"), shift.
+- **Since 4 Dec:** role (`jobTitle`, one line, read-only, set by the admin) under the name. Fingerprint toggle text shortened
+  to "Use your fingerprint instead of typing your PIN.".
 - Toggles: **Fingerprint** (disabled with "Not available on this device" if no biometrics; error "Biometric error: {msg}"),
   **Shift reminders** (registers push; errors "Notifications are turned off for this app. Enable them in your phone's
   Settings, then try again." / "Couldn't enable reminders: {reason}"), **Live location** (local setting only, no API call).
@@ -725,6 +759,13 @@ Every file below was read in full. Same rule as § 17.1: no `console.*` calls, e
 - Leave: yearly balances, "+ Request leave", list with "Cancel request" on pending, "Upcoming holidays · not deducted".
   Permission / Meeting: action card + list (upcoming meetings can be cancelled). Overtime: requests + "Late arrivals".
 - All queries refetch on focus and pull-to-refresh. Errors: "Couldn't cancel that request.", "Couldn't cancel that meeting.".
+- **Cancel buttons (since 4 Dec, `0978869`):**
+  | Tab | Button | Shown when | Call |
+  |---|---|---|---|
+  | Leave | "Cancel request" / **"Cancel leave"** | pending, or approved, **not entered by the admin** (`markedByAdmin`) and its first day is today (IST) or later | `PATCH /api/mobile/me/leave-requests/:id` (as before) |
+  | Permission | "Cancel permission" | pending, or scheduled and not started yet | `DELETE /api/mobile/me/timed-permission/:id` |
+  | Overtime | "Cancel overtime" | request still active and not rejected | `DELETE /api/mobile/me/overtime/:id` |
+  Permission and overtime share one busy id and one error line ("Couldn't cancel that request." or the server message). No confirmation.
 - ⚠ Only the Leave tab has loading/error UI — a failed Permission/Overtime/Meeting query just looks like "Nothing here yet".
   Cancel has no confirmation. `todayKey` uses UTC (`toISOString`, line 254) → between 00:00 and 05:30 IST today's holiday is
   still listed as upcoming. Holidays are not refetched by pull-to-refresh.
@@ -752,7 +793,7 @@ All in `src/hooks/` (exported from `src/hooks/index.ts`).
 | `useAttendanceHistory` | Infinite history (30/page) | `["attendance-history"]` | `GET /api/mobile/me/attendance` |
 | `useRecentAttendance` | Last 14 records for chart | `["attendance-history","recent",n]` | same |
 | `useOfficeLocation` | Office geofence | `["office-location"]` | `GET /api/kiosk/office-location` |
-| `useGeofence` | Current GPS + distance + mocked flag | — | expo-location |
+| `useGeofence` | Current GPS + distance + mocked flag; optional `pollMs` re-reads on a timer and on foreground (since 4 Dec) | — | expo-location |
 | `useResolvedGeofenceTarget` / `useHybridTargets` | Which place to geofence | — | — |
 | `useWorkSegment` / `useSwitchWorkSegment` | Segment status / switch | `["work-segment"]` | `/api/mobile/me/work-segment` |
 | `useHybridPushHandling` | Handle hybrid push taps | — | — |
@@ -764,6 +805,9 @@ All in `src/hooks/` (exported from `src/hooks/index.ts`).
 | `useOvertimeStatus` / `useRequestOvertime` | Overtime | `["overtime-requests"]` | `/api/mobile/me/overtime` |
 | `useMeetings` / `useAddMeeting` / `useCancelMeeting` | Meetings | (KEY in file) | `/api/mobile/me/meetings` |
 | `useLeaveRequests` / `useRequestLeave` / `useCancelLeaveRequest` / `useTodayLeave` | Leave | `["leave-requests"]` | `/api/mobile/me/leave-requests` |
+| `useCancelTimedPermission` / `useCancelOvertime` (since 4 Dec) | Withdraw a permission / overtime request | invalidates `["timed-permissions"]` / `["overtime-requests"]` | `DELETE /api/mobile/me/timed-permission/:id` · `/overtime/:id` |
+| `useSaveDateOfBirth` (since 1 Dec) | Save DOB once from `DateOfBirthScreen` | — | `POST /api/mobile/me/date-of-birth` |
+| `useBirthdays` (since 4 Dec) | Upcoming birthdays (stale 10 min) | `["birthdays"]` | `GET /api/mobile/me/birthdays` |
 | `useHolidays` | Holidays (1 h cache) | `["holidays"]` | `GET /api/mobile/holidays` |
 | `useLateArrivals` | Own late check-ins | `["late-arrivals"]` | `GET /api/mobile/me/late-arrivals` |
 | `useReimbursements` | Monthly reimbursement | `["reimbursements", month]` | `GET /api/mobile/me/reimbursements` |
@@ -796,8 +840,10 @@ All paths in **`src/api/endpoints.ts`**. Services in `src/api/services/`.
 | `/api/mobile/me/attendance/:id/photo` | GET | (image URL) | Bearer |
 | `/api/mobile/change-pin` | POST | `employeeService.changePin` | Bearer |
 | `/api/mobile/me/push-token` | POST | `employeeService.registerPushToken` | Bearer |
-| `/api/mobile/me/timed-permission` | GET / POST | `attendanceService.*TimedPermission*` | Bearer |
-| `/api/mobile/me/overtime` | GET / POST | `attendanceService.*Overtime*` | Bearer |
+| `/api/mobile/me/timed-permission` (+ `/:id` DELETE, since 4 Dec) | GET / POST / DELETE | `attendanceService.*TimedPermission*`, `cancelTimedPermission` | Bearer |
+| `/api/mobile/me/overtime` (+ `/:id` DELETE, since 4 Dec) | GET / POST / DELETE | `attendanceService.*Overtime*`, `cancelOvertime` | Bearer |
+| `/api/mobile/me/date-of-birth` (since 1 Dec) | POST | `employeeService.saveDateOfBirth` | Bearer |
+| `/api/mobile/me/birthdays` (since 4 Dec) | GET | `employeeService.getBirthdays` | Bearer |
 | `/api/mobile/me/meetings` (+ `/:id` DELETE) | GET / POST / DELETE | `attendanceService.*Meeting*` | Bearer |
 | `/api/mobile/me/leave-requests` (+ `/:id` PATCH) | GET / POST / PATCH | `leaveService.*` | Bearer |
 | `/api/mobile/holidays` | GET | `leaveService.getHolidays` | Bearer |
@@ -822,9 +868,11 @@ Server errors come back as `{ error: "message", code?: "..." }` — read with `g
   429 "Too many requests in a short time. Please wait a few minutes and try again." The request sheets show this server message.
 - **Wrong PINs are recorded** at `/api/mobile/login` and `/api/kiosk/scan`; after 5 in 30 min the admin gets a
   "Repeated wrong PIN attempts" alert. Nothing changes on the phone.
-- New backend route `POST /api/mobile/me/date-of-birth` is **not used by this app** (web My Page only).
+- New backend route `POST /api/mobile/me/date-of-birth` — *(correction: used by the app since 1 Dec, `DateOfBirthScreen`)*.
 
-**Backend changes of 30 Nov – 3 Dec that affect the app** (no app code changed — backend `changelog/CHANGELOG.md`, 2026-11-30 to 2026-12-03):
+**Backend changes of 30 Nov – 3 Dec that affect the app** (backend `changelog/CHANGELOG.md`, 2026-11-30 to 2026-12-03).
+*Correction (4 Dec): this block was written as if the app had not changed. The app commit `4e24e92` (1 Dec) already
+added "Check in again" and the date of birth screen, and `0978869` (4 Dec) handles `LEFT_AREA` — see the 4 Dec block below.*
 - **OFFICE employees are checked out automatically** after 3 reliable pings in a row outside the office (unless a
   timed permission, pending or approved, covers that time). `/api/kiosk/location` then answers
   `{ tracking: false, reason: "LEFT_AREA" }`. The app already stops tracking on `tracking: false`
@@ -839,6 +887,20 @@ Server errors come back as `{ error: "message", code?: "..." }` — read with `g
 - Kiosk-scan accuracy tolerance 300 → 100 m: **no effect on the app** (it doesn't send `accuracy`; its check-ins are judged on distance only).
 - Web-only changes (browser binding, Day Details calendar, tab titles, tab security) don't touch the app.
 
+**Backend changes of 3–4 Dec that affect the app** (backend `changelog/CHANGELOG.md`, 2026-12-03 and 2026-12-04):
+- **Role (job title):** `GET /api/mobile/me` sends `jobTitle` (set by an admin only; the short-lived
+  `POST /api/mobile/me/work-profile` and the `needsWorkProfile` prompt of 3 Dec were removed on 4 Dec, and `department`
+  is no longer sent). On 4 Dec an admin data update gave **30 employees** their job titles, so the role line now shows for them.
+- **OFFICE automatic check-out now waits 20 minutes:** an OFFICE employee is checked out only after **20 minutes
+  continuously outside** the office area (was: 3 readings in a row), still unless a permission covers that time. The
+  check-out time is when they left. `/api/kiosk/location` still answers `{ tracking: false, reason: "LEFT_AREA" }`; the app
+  now saves that reason (`sessionEndedReason`) and shows `AutoCheckoutNotice`. The 5-minute warning push says "After 20
+  minutes away you'll be checked out."
+- **`GET /api/mobile/me/birthdays`** (new): next 5 birthdays in the organization, day and month only (no year), with
+  `initials`, `dateLabel` "12 Dec", `inDays`, `isYou`. The app shows 2.
+- **`GET /api/mobile/me/leave-requests`** adds `markedByAdmin` (leave the admin entered can't be cancelled from the phone).
+- The web kiosk and web My Page also got "Check in again" — same server rule (`canResume`) as the app.
+
 ---
 
 ## 20. State stores (Zustand) and local storage keys
@@ -846,7 +908,7 @@ Server errors come back as `{ error: "message", code?: "..." }` — read with `g
 | Store (`src/store/`) | Holds | Persisted? |
 |---|---|---|
 | `authStore` | status, tokens, user | Tokens → SecureStore; profile → `checkin.cachedProfile` |
-| `attendanceSessionStore` | activeAttendanceId, checkedInAt, isTracking, trackingWarning | `checkin.attendanceSession` (warning not persisted) |
+| `attendanceSessionStore` | activeAttendanceId, checkedInAt, isTracking, trackingWarning, `sessionEndedReason` (since 4 Dec: "LEFT_AREA" when the server checked the employee out for leaving the office; cleared on the next check-in or Dismiss) | `checkin.attendanceSession` (warning not persisted; `sessionEndedReason` **is** persisted, it usually arrives while the app is in the background) |
 | `settingsStore` | biometric unlock, fingerprint check-in, shift reminders, live location, last org code | `checkin.settings` (v1 migration) |
 | `offlineQueueStore` | offline items, config, last status, notice | via offlineQueue service |
 | `visitQueueStore` | queued visits | via visitQueue service |
@@ -929,6 +991,10 @@ Server errors come back as `{ error: "message", code?: "..." }` — read with `g
 | axios timeout | 15 s (scan / PIN calls 60 s) | `api/client.ts`, services |
 | React Query | retry 1, staleTime 30 s | `providers/AppProviders.tsx` |
 | Server clock drift allowed | 2 min | `api/client.ts` |
+| Dashboard RANGE re-read while a session is open (since 4 Dec) | 45 s + on foreground | `screens/dashboard/DashboardScreen.tsx` → `useGeofence` |
+| Upcoming birthdays shown | 2 (server sends 5) | `components/dashboard/BirthdaysCard.tsx` |
+| Birthdays query staleTime | 10 min | `hooks/useBirthdays.ts` |
+| OFFICE auto check-out after leaving the office (backend, since 4 Dec) | 20 min continuously outside | backend `lib/autoCheckout.ts` `LEFT_OFFICE_CHECKOUT_AFTER_MS` |
 
 ---
 
@@ -947,6 +1013,7 @@ Server errors come back as `{ error: "message", code?: "..." }` — read with `g
 | Check-in blocked "mock location" | Fake GPS app / developer mock location on | `useGeofence.ts` (`position.mocked`) |
 | Check-in error message from server | Business rule (wrong PIN, already checked in, leave, geofence) | Message shown in `IssueDialog`; backend `/api/kiosk/scan` |
 | Camera black / photo fails | Camera not ready, permission | `components/camera/PhotoCaptureView.tsx` |
+| "Location tracking couldn't start. Set this app's location permission to "Allow all the time"…" | Android refused to start background location, usually because the permission is "Allow only while using the app" (since 4 Dec the app catches this, § 12) | Phone Settings → Apps → this app → Location → Allow all the time, then Fix now; `services/trackingReadiness.ts`, `services/locationTracking.ts` |
 | Admin sees employee "Offline" while checked in | Background task killed by battery saver; background permission not "Allow all the time"; no network; Live location toggle off | `services/locationTracking.ts`, `services/trackingReadiness.ts`, `TrackingReadinessSheet`, PresenceCard warning; phone battery settings (MIUI/HyperOS, Samsung, Oppo are aggressive) |
 | Location pings rejected 403 | Tracking token missing | `services/trackingTokens.ts`, `locationService.sendPing` (auto-recovers) |
 | Screen flickering after check-in (Xiaomi etc.) | OEM AppState blips | Guards in `App.tsx`, `RootNavigator.tsx`, `reactQueryLiveSync.ts` |
@@ -966,7 +1033,13 @@ Server errors come back as `{ error: "message", code?: "..." }` — read with `g
 | Build fails | Native deps / Gradle | `npx expo run:android` output, EAS build log link; try `npx expo prebuild --clean` |
 | "Too many requests in a short time. Please wait a few minutes and try again." on a leave / permission / overtime request | backend hourly limit per employee (since 26 Nov) | backend doc § 10.13; admin can delete the `emp-action:*` row in `RateLimitBucket` |
 | Admin says they got "Repeated wrong PIN attempts" for this employee | 5+ wrong PINs in 30 min (phone, kiosk or web) | backend `PinFailure` table (source + IP); regenerate the PIN if it wasn't the employee |
-| OFFICE employee: tracking stopped by itself and the dashboard says checked out; push "You were checked out" | backend auto check-out after leaving the office area (since 30 Nov, 3 pings outside, no permission) | backend doc § 10.2; `AttendanceEvent` kind `AUTO_CHECKOUT` trigger `LEFT_AREA`; employee continues with "Check in again" on web My Page |
+| OFFICE employee: tracking stopped by itself; Home shows "Checked out automatically"; push "You were checked out" | backend auto check-out after leaving the office area (30 Nov: 3 pings outside; **since 4 Dec: 20 min continuously outside**; no permission covering it) | backend doc § 10.2; `AttendanceEvent` kind `AUTO_CHECKOUT` trigger `LEFT_AREA`; notice: `AutoCheckoutNotice` + `sessionEndedReason`; employee continues with "Check in again" (phone, kiosk or web) if `canResume` |
+| "Check in again" button missing after a check-out | `canResume` false: already resumed today / daily limit, shift over, or an older server | `GET /api/kiosk/status` `canResume` / `resumeUsed`; backend doc § 10.7 |
+| "Connection needed — Checking in again needs an internet connection" | RESUME is never saved offline | `CheckInOutScreen.tsx` (`isResume`) |
+| Role line missing under the name | `jobTitle` not set — only an admin can set it (employee page → Role) | `GET /api/mobile/me` `jobTitle`; backend admin employee page |
+| Stuck on "When's your birthday?" | by design until a DOB is saved (`needsDateOfBirth`) | `DateOfBirthScreen.tsx`; admin can set it on the employee page |
+| Cancel button missing on an approved leave | leave was entered by the admin (`markedByAdmin`) or has already started | `RequestsScreen.tsx` |
+| Fingerprint option missing on check-in after an offline check-in (before 4 Dec) | saved PIN not re-checked / not saved after local verify | fixed in `8d18e45`; `CheckInOutScreen.tsx` |
 | Warning push now says "Return within 5 minutes" (was 10) | backend grace period shortened on 30 Nov | backend `lib/pauseReplay.ts` `GRACE_PERIOD_MS` |
 
 ### How to see logs
@@ -995,11 +1068,18 @@ adb logcat *:S ReactNativeJS:V
 - `usesCleartextTraffic: true` allows `http://` — fine for dev; production should use `https://`.
 - Android package is still `com.anonymous.checkinapp` (also hard-coded in `trackingReadiness.ts` and in `google-services.json`).
 - `.env` is git-ignored — every developer needs their own.
-- The backend now supports **"Resume work"** (checking in again after a check-out, `action: "RESUME"`, up to 6
-  check-ins a day) and returns `canResume` / `resumeUsed` from `/api/kiosk/status`. **This app does not use them yet** —
-  only the web My Page does. See the backend doc § 10.7.
-- Same for **date of birth / upcoming birthdays** (backend 26 Nov): asked and shown only on web My Page; this app has no screen for it.
-- **`reason: "LEFT_AREA"` is ignored** (backend 30 Nov): when the server checks an OFFICE employee out for leaving the
-  office, the app just stops tracking with no message in the app (the push explains). Worth handling in
-  `src/services/locationTracking.ts` (`if (!result.tracking)`) together with RESUME support.
-- Uncommitted local changes at time of writing: `.env.example`, `package.json`, `SlideToConfirmTrack.tsx`, `DashboardScreen.tsx`.
+- **"Check in again" (RESUME)** is supported since 1 Dec (`4e24e92`, § 11) — earlier versions of this file said it wasn't.
+  It is never queued offline.
+- **Date of birth** is asked by the app since 1 Dec (`DateOfBirthScreen`, blocking) and **upcoming birthdays** are shown
+  on Home since 4 Dec (`BirthdaysCard`).
+- **`reason: "LEFT_AREA"`** is handled since 4 Dec (`0978869`): `locationTracking.ts` stores it as `sessionEndedReason`
+  and Home shows `AutoCheckoutNotice`. Its text is hard-coded to "20 minutes" — keep it in step with the backend
+  `LEFT_OFFICE_CHECKOUT_AFTER_MS`.
+- **Role is admin-only and read-only** in the app (`jobTitle`). A `WorkProfileScreen` asking the employee for department
+  and role existed only on 3–4 Dec (`4c47ca4`, removed in `496922d`); `department` is no longer in the `Employee` type.
+- Cancel rules in `RequestsScreen` (approved leave until its first day, not admin-entered) are a phone-side copy of the
+  server's rules — the server is the real check. The IST "today" is computed as `Date.now() + 5.5 h`.
+- (4 Dec) The folder is now a git repository and was clean apart from these docs (the older list of uncommitted files no longer applies).
+- The server allows cancelling approved leave up to and including its first day (IST), matching the phone's check.
+- (4 Dec, `570a1c1`) The "tracking couldn't start" flag lives only in memory: if the app is closed and reopened, the
+  sheet trusts Android's "granted" again until the next failed start.
