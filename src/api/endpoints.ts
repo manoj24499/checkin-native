@@ -40,4 +40,5 @@ export const endpoints = {
   kioskStatus: "/api/kiosk/status",
   kioskOfficeLocation: "/api/kiosk/office-location",
   kioskLocation: "/api/kiosk/location",
+  trackingEvent: "/api/mobile/tracking-event",
 } as const;

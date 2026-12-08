@@ -3,8 +3,8 @@ import * as TaskManager from "expo-task-manager";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { AppState } from "react-native";
 import { locationService } from "@/api/services";
+import { markTrackingStartFailed, clearTrackingStartFailed, checkTrackingReadiness } from "@/services/trackingReadiness";
 import { useAttendanceSessionStore } from "@/store/attendanceSessionStore";
-import { markTrackingStartFailed, clearTrackingStartFailed } from "@/services/trackingReadiness";
 
 export const LOCATION_TRACKING_TASK = "checkin-location-tracking";
 
@@ -385,6 +385,7 @@ export async function startLocationTracking(attendanceId: string, checkedInAt: s
   lastTrackingStartAt = Date.now();
   const { foreground, background } = await requestLocationPermissions();
   if (!foreground) {
+    reportStopped("PERMISSION_LOST", attendanceId);
     // Previously threw, caught by the caller and only console.warn'd — the
     // employee saw check-in succeed with zero indication location sharing
     // never actually started. Now surfaced via the store instead, so a
@@ -419,12 +420,16 @@ export async function startLocationTracking(attendanceId: string, checkedInAt: s
         showsBackgroundLocationIndicator: true,
         pausesUpdatesAutomatically: false,
         foregroundService: {
+          // Keep the service when the app is swiped away from recents, so sharing carries on (some phones still
+          // kill it; the server's push nudge and the next app open restart it).
+          killServiceOnDestroy: false,
           notificationTitle: "Attendance tracking is on",
           notificationBody: "Your location is being shared while you're checked in.",
         },
       });
     } catch {
       markTrackingStartFailed();
+      reportStopped("START_FAILED", attendanceId);
       useAttendanceSessionStore
         .getState()
         .setTrackingWarning(
@@ -444,6 +449,16 @@ export async function startLocationTracking(attendanceId: string, checkedInAt: s
         'Background location isn\'t allowed — sharing may stop when you leave the app. Set location permission to "Allow all the time" in Settings.',
       );
   }
+}
+
+// Sent at most once every 10 minutes from this phone (the server also de-duplicates).
+let lastStopReportAt = 0;
+function reportStopped(reason: "TASK_KILLED" | "START_FAILED" | "PERMISSION_LOST", attendanceId: string | null) {
+  if (Date.now() - lastStopReportAt < 10 * 60_000) return;
+  lastStopReportAt = Date.now();
+  void checkTrackingReadiness()
+    .then((r) => locationService.reportTrackingStopped(reason, attendanceId, r.batteryRestricted))
+    .catch(() => {});
 }
 
 export async function stopLocationTracking() {
@@ -494,6 +509,7 @@ export async function checkTrackingHealth(): Promise<void> {
     if (await isLocationTrackingActive()) return;
   }
 
+  reportStopped("TASK_KILLED", session.activeAttendanceId);
   session.setTrackingWarning(
     "Live location sharing has stopped unexpectedly. Check your location settings, or check out and back in to restart it.",
   );

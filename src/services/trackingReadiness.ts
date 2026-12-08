@@ -2,6 +2,7 @@ import { Linking, Platform } from "react-native";
 import * as Location from "expo-location";
 import * as Battery from "expo-battery";
 import * as IntentLauncher from "expo-intent-launcher";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 
 const PACKAGE_NAME = "com.anonymous.checkinapp";
 
@@ -48,6 +49,24 @@ export async function checkTrackingReadiness(): Promise<TrackingReadiness> {
   const foreground = fg?.status === "granted";
   const background = bg?.status === "granted" && !startFailed;
   return { foreground, background, batteryRestricted, ok: foreground && background && !batteryRestricted };
+}
+
+const BATTERY_PROMPT_KEY = "checkin.batteryPromptAt";
+const BATTERY_PROMPT_EVERY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * True (at most once a day) when this Android phone still lets battery saver restrict the app, the usual reason
+ * sharing dies partway through the day. The caller then opens the "Keep location sharing on" sheet, whose
+ * battery row jumps straight to the system screen.
+ */
+export async function shouldPromptBatteryExemption(): Promise<boolean> {
+  if (Platform.OS !== "android") return false;
+  const restricted = await Battery.isBatteryOptimizationEnabledAsync().catch(() => false);
+  if (!restricted) return false;
+  const last = Number(await AsyncStorage.getItem(BATTERY_PROMPT_KEY).catch(() => null)) || 0;
+  if (Date.now() - last < BATTERY_PROMPT_EVERY_MS) return false;
+  await AsyncStorage.setItem(BATTERY_PROMPT_KEY, String(Date.now())).catch(() => {});
+  return true;
 }
 
 /** Asks for "Allow all the time"; if the system won't show its prompt any more, opens the app's settings page. */

@@ -2,9 +2,32 @@ import { AxiosError } from "axios";
 import { apiClient } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
 import { getTrackingToken, saveTrackingToken } from "@/services/trackingTokens";
+import * as Device from "expo-device";
 import type { LocationPingRequest, LocationPingResponse, OfficeLocation } from "@/types";
 
+export type TrackingStopReason = "TASK_KILLED" | "START_FAILED" | "PERMISSION_LOST";
+
 export const locationService = {
+  /** Tells the server that sharing stopped and on which phone, so the admin can see why. Best effort, never throws. */
+  async reportTrackingStopped(
+    reason: TrackingStopReason,
+    attendanceId: string | null,
+    batteryRestricted?: boolean,
+  ): Promise<void> {
+    try {
+      await apiClient.post(endpoints.trackingEvent, {
+        reason,
+        ...(attendanceId ? { attendanceId } : {}),
+        brand: Device.brand ?? undefined,
+        model: Device.modelName ?? undefined,
+        osVersion: Device.osVersion ?? undefined,
+        batteryRestricted,
+      });
+    } catch {
+      // Diagnostics only.
+    }
+  },
+
   getOfficeLocation() {
     return apiClient
       .get<{ officeLocation: OfficeLocation | null }>(endpoints.kioskOfficeLocation)

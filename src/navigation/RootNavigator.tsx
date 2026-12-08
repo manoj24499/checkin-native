@@ -4,6 +4,9 @@ import { useAuth, useHybridPushHandling } from "@/hooks";
 import { useSettingsStore } from "@/store/settingsStore";
 import { promptBiometricAuthPatiently, msSinceLastBiometricPrompt, getLastBiometricError } from "@/services/biometrics";
 import { checkTrackingHealth, msSinceLocationTrackingStart } from "@/services/locationTracking";
+import { shouldPromptBatteryExemption } from "@/services/trackingReadiness";
+import { useTrackingFixStore } from "@/store/trackingFixStore";
+import { useAttendanceSessionStore } from "@/store/attendanceSessionStore";
 import { Screen, Button, IconTile, LoadingView, TrackingReadinessSheet } from "@/components/ui";
 import { LogoMark } from "@/components/branding/LogoMark";
 import { colors, spacing, typography } from "@/theme";
@@ -157,7 +160,26 @@ export function RootNavigator() {
     if (status !== "authenticated") return;
     checkTrackingHealth();
     const interval = setInterval(checkTrackingHealth, TRACKING_HEALTH_CHECK_MS);
-    return () => clearInterval(interval);
+    // The OS may have stopped sharing while the app was away (or the employee tapped the "sharing stopped"
+    // notification): check and restart at once on return instead of waiting for the next interval.
+    // While checked in on a phone that still lets battery saver restrict the app, ask once a day to switch that off.
+    const askBattery = () => {
+      if (!useAttendanceSessionStore.getState().isTracking || useTrackingFixStore.getState().open) return;
+      void shouldPromptBatteryExemption().then((yes) => {
+        if (yes) useTrackingFixStore.getState().show();
+      });
+    };
+    const batteryTimer = setTimeout(askBattery, 8_000);
+    const sub = AppState.addEventListener("change", (next) => {
+      if (next !== "active") return;
+      void checkTrackingHealth();
+      setTimeout(askBattery, 3_000);
+    });
+    return () => {
+      clearInterval(interval);
+      clearTimeout(batteryTimer);
+      sub.remove();
+    };
   }, [status]);
 
   if (status === "bootstrapping") {

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import * as Device from "expo-device";
 import { AppState, Pressable, StyleSheet, Text, View } from "react-native";
 import { BottomSheet } from "./BottomSheet";
 import { Button } from "./Button";
@@ -15,6 +16,17 @@ import {
 import { startLocationTracking } from "@/services/locationTracking";
 import { useAttendanceSessionStore } from "@/store/attendanceSessionStore";
 import { colors, radius, spacing, typography } from "@/theme";
+
+/** Steps for the phone brands that kill background apps even with battery saving off. */
+function oemHint(): string {
+  const brand = (Device.brand ?? "").toLowerCase();
+  if (/xiaomi|redmi|poco/.test(brand)) return "Xiaomi/Redmi/POCO: Settings > Apps > Manage apps > Inzivo > turn on Autostart, and set Battery saver to No restrictions.";
+  if (/oppo|realme|oneplus/.test(brand)) return "Oppo/Realme/OnePlus: Settings > Apps > Inzivo > Battery usage > Allow background activity, and turn on Auto-launch.";
+  if (/vivo|iqoo/.test(brand)) return "Vivo/iQOO: Settings > Battery > Background power consumption > Inzivo > Allow, and turn on Autostart.";
+  if (/samsung/.test(brand)) return "Samsung: Settings > Battery > Background usage limits > Never sleeping apps > add Inzivo.";
+  if (/huawei|honor/.test(brand)) return "Huawei/Honor: Settings > Apps > App launch > Inzivo > Manage manually, allow all three switches.";
+  return "On Xiaomi, Oppo, Vivo, Realme and Samsung phones, also allow Autostart (or Run in background) for this app.";
+}
 
 function Row({
   n,
@@ -115,8 +127,7 @@ export function TrackingReadinessSheet() {
       />
 
       <Text style={styles.oem}>
-        On Xiaomi, Oppo, Vivo, Realme and Samsung phones, also allow Autostart (or Run in background) for this app, and
-        keep it in your recent apps instead of swiping it away.
+        {oemHint()} Keep the app in your recent apps instead of swiping it away.
       </Text>
 
       <View style={styles.footer}>
