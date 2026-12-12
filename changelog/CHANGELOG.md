@@ -138,3 +138,29 @@ warning), § 26 (`LEFT_AREA` ignored).
 **Docs sections updated:** header (and correction of "no app code changes since 25 Nov"), § 8, § 11, § 17, § 17.1
 (Dashboard), § 17.2 (Profile, Requests), § 18, § 19 (corrections + new 3–4 Dec block), § 20, § 24, § 25, § 26;
 for `570a1c1`: header, § 12, § 25, § 26. No backend changes after `315fb3c`.
+
+## 2026-12-12
+
+- (uncommitted) — **Meetings need admin approval and count as worked hours** (backend: `../org-check-in/changelog/CHANGELOG.md`, 2026-12-12).
+  - **Add a meeting sheet** (`MeetingSheet.tsx`):
+    - Day chips now run from 7 days back to 6 days ahead, and the row opens scrolled to Today.
+    - New wording: no check-in needed, and a meeting after midnight (up to 6 AM) counts on the day before.
+    - A hint says which day the time will count on. The button reads "Send for approval".
+    - The 6 AM to 6 AM slot picker already matched the 6 AM rule, so the times sent are unchanged.
+  - **Meeting list** (`RequestsScreen.tsx`):
+    - The badge shows Pending, Approved or Declined.
+    - A "Will count on" / "Counted on" line shows the day.
+    - Cancel is offered when the server says `canCancel`.
+    - Servers older than 12 Dec still show Added / Done.
+  - `Meeting` type: optional `status`, `workDay`, `canCancel` (`src/types/attendance.ts`).
+  - **Approved meeting hours in the app's own hours screens.**
+    - `groupAttendanceByDay(records, meetings)` adds each approved meeting's `creditMs` to its work day. A day
+      with only a meeting gets its own row.
+    - A day still checked in counts live; the weekly chart adds the meeting time to today's live figure.
+    - History: month total, the calendar dot, a "Meeting" status and an "Approved meetings" list in the day card.
+    - Home: weekly chart and Today's worked total. Recent rows show "Meeting" for a meeting-only day.
+    - Data comes from `GET /api/mobile/me/meetings?days=N` (new `useMeetingCredits`: 400 days for History,
+      14 for Home).
+    - Files: `src/utils/attendanceGrouping.ts`, `src/hooks/useMeetings.ts`, `src/hooks/index.ts`,
+      `src/screens/history/AttendanceHistoryScreen.tsx`, `src/screens/dashboard/DashboardScreen.tsx`,
+      `src/components/dashboard/WeeklyHoursChart.tsx`, `src/components/attendance/DayHistoryRow.tsx`.

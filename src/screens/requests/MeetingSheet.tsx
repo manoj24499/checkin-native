@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { Button, Chip, TextField, IssueDialog } from "@/components/ui";
 import { TimeSlotPicker, formatSlotLabel } from "@/components/checkin";
@@ -24,10 +24,15 @@ function slotToDate(hhmm: string, day: Date): Date {
   return new Date(day.getTime() + toMin(hhmm) * 60_000);
 }
 
-const DAY_COUNT = 7;
+/** Meetings can be added for the last 7 days (remembered late) and up to 7 days ahead. */
+const DAYS_BACK = 7;
+const DAYS_AHEAD = 6;
 
-/** Form body for the "Add a meeting" sheet. A meeting before or after the shift is added here and takes effect at
- * once; the admin is only notified. One that sits inside the shift needs nothing, and is refused. */
+/** Form body for the "Add a meeting" sheet. A meeting before or after the shift is added here (no check-in needed)
+ * and waits for the admin's approval; once approved, its time is added to the worked hours of the day picked.
+ * Work up to 6:00 AM belongs to the previous day, which is why the time slots run from 6 AM to 6 AM the next
+ * morning: picking a day and 3:00 AM (next day) is that night, counted on the day picked. One that sits inside
+ * the shift needs nothing, and is refused. */
 export function MeetingSheet({ onDone }: { onDone: () => void }) {
   const { user } = useAuth();
   const statusQuery = useAttendanceStatus(user?.employeeCode);
@@ -43,13 +48,24 @@ export function MeetingSheet({ onDone }: { onDone: () => void }) {
 
   const days = useMemo(
     () =>
-      Array.from({ length: DAY_COUNT }, (_, i) => {
-        const d = dayStart(i);
-        const label = i === 0 ? "Today" : i === 1 ? "Tomorrow" : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
-        return { offset: i, label };
+      Array.from({ length: DAYS_BACK + 1 + DAYS_AHEAD }, (_, i) => {
+        const offset = i - DAYS_BACK;
+        const d = dayStart(offset);
+        const label =
+          offset === 0
+            ? "Today"
+            : offset === 1
+              ? "Tomorrow"
+              : offset === -1
+                ? "Yesterday"
+                : d.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+        return { offset, label };
       }),
     [],
   );
+  // The day chips start a week back; open the row scrolled to "Today".
+  const dayRowRef = useRef<ScrollView>(null);
+  const scrolledToToday = useRef(false);
 
   // The shift times the app knows are today's, so the "this is during your shift" hint only applies to today;
   // for other days the server makes the call.
@@ -62,6 +78,9 @@ export function MeetingSheet({ onDone }: { onDone: () => void }) {
   }, [dayOffset, startSlot, endSlot, shiftStart, shiftEnd]);
 
   const canSubmit = !!startSlot && !!endSlot && title.trim().length > 0 && !insideShift;
+
+  const pickedDayLabel = dayStart(dayOffset).toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  const crossesMidnight = (!!startSlot && toMin(startSlot) >= 1440) || (!!endSlot && toMin(endSlot) > 1440);
 
   const onSubmit = async () => {
     if (!startSlot || !endSlot || !title.trim()) return;
@@ -82,15 +101,29 @@ export function MeetingSheet({ onDone }: { onDone: () => void }) {
   return (
     <View>
       <Text style={styles.blurb}>
-        Add a meeting that is before or after your shift. No approval needed: your admin is just told. You won't be
-        reminded to check out, or checked out automatically, while it runs.
+        Add a meeting that is before or after your shift. You don't need to be checked in. Pick the day the hours
+        belong to: a meeting after midnight, up to 6 AM, counts on the day before. Once your admin approves it, its
+        time is added to that day's worked hours.
       </Text>
 
       <View style={styles.block}>
         <Text style={styles.label}>DAY</Text>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
+        <ScrollView ref={dayRowRef} horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
           {days.map((d) => (
-            <Chip key={d.offset} label={d.label} selected={d.offset === dayOffset} onPress={() => setDayOffset(d.offset)} />
+            <View
+              key={d.offset}
+              onLayout={
+                d.offset === 0
+                  ? (e) => {
+                      if (scrolledToToday.current) return;
+                      scrolledToToday.current = true;
+                      dayRowRef.current?.scrollTo({ x: Math.max(0, e.nativeEvent.layout.x - spacing.md), animated: false });
+                    }
+                  : undefined
+              }
+            >
+              <Chip label={d.label} selected={d.offset === dayOffset} onPress={() => setDayOffset(d.offset)} />
+            </View>
           ))}
         </ScrollView>
       </View>
@@ -106,6 +139,11 @@ export function MeetingSheet({ onDone }: { onDone: () => void }) {
           </Text>
         ) : null}
         {insideShift ? <Text style={styles.warn}>This is during your shift, so there's nothing to add.</Text> : null}
+        {startSlot && endSlot && !insideShift ? (
+          <Text style={styles.hint}>
+            {crossesMidnight ? "Runs past midnight. " : ""}Once approved, its time counts on {pickedDayLabel}.
+          </Text>
+        ) : null}
       </View>
 
       <View style={styles.block}>
@@ -113,7 +151,7 @@ export function MeetingSheet({ onDone }: { onDone: () => void }) {
       </View>
 
       <Button
-        label="Add meeting"
+        label="Send for approval"
         onPress={onSubmit}
         loading={isPending}
         disabled={!canSubmit}

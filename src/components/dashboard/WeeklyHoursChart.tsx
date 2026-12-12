@@ -46,7 +46,8 @@ export function WeeklyHoursChart({
     return {
       key,
       label: i === 6 ? "Today" : d.toLocaleDateString(undefined, { weekday: "short" }),
-      ms: match?.durationMs ?? (i === 6 ? liveMs : 0),
+      // A still-open today counts live, plus any approved meeting already counted on it.
+      ms: match?.durationMs ?? (i === 6 ? liveMs + (match?.meetingMs ?? 0) : 0),
       isToday: i === 6,
     };
   });

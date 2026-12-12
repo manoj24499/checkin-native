@@ -69,11 +69,13 @@ export const attendanceService = {
   },
 
   /** Meetings the caller added outside their shift: the last 7 days and everything ahead. */
-  getMeetings() {
-    return apiClient.get<{ meetings: Meeting[] }>(endpoints.meetings).then((r) => r.data.meetings);
+  getMeetings(days?: number) {
+    return apiClient
+      .get<{ meetings: Meeting[] }>(endpoints.meetings, days ? { params: { days } } : undefined)
+      .then((r) => r.data.meetings);
   },
 
-  /** Adds a meeting before or after the shift. No approval: the admin is only notified. */
+  /** Adds a meeting before or after the shift. It waits for the admin's approval, then counts as worked hours. */
   addMeeting(payload: MeetingInput) {
     return apiClient.post<Meeting>(endpoints.meetings, payload).then((r) => r.data);
   },

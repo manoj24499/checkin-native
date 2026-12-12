@@ -1,4 +1,4 @@
-import type { AttendancePauseInterval, AttendanceRecord, AttendanceSegment } from "@/types";
+import type { AttendancePauseInterval, AttendanceRecord, AttendanceSegment, Meeting } from "@/types";
 
 export interface DaySummary {
   dateKey: string;
@@ -11,6 +11,11 @@ export interface DaySummary {
   /** HYBRID days only (a timeline with HOME/TRANSIT): office / home / transit
    * split, up to check-out (or now for a still-open day). Null otherwise. */
   hybridSplit: SegmentSplit | null;
+  /** Approved meetings counted on this day; their time is already included in durationMs. A day can have
+   * meetings and no check-in (checkIn and checkOut both null). */
+  meetings: { id: string; title: string; startAt: string; endAt: string; creditMs: number }[];
+  /** Sum of meetings[].creditMs. */
+  meetingMs: number;
 }
 
 function dateKey(iso: string) {
@@ -103,7 +108,7 @@ export function isHybridTimeline(segments: AttendanceSegment[] | undefined): boo
  * enforces in /api/kiosk/scan, so this never has to guess which pairs go
  * together.
  */
-export function groupAttendanceByDay(records: AttendanceRecord[]): DaySummary[] {
+export function groupAttendanceByDay(records: AttendanceRecord[], meetings: Meeting[] = []): DaySummary[] {
   // Pair each check-out with the check-in it closes BEFORE grouping by day: an overnight shift (e.g. 3:30 PM –
   // 12:30 AM) checks out on the next calendar date, and grouping by each record's own date would leave the
   // check-in's day with no check-out (0 hours) and give the next day a check-out that came before its check-in.
@@ -163,7 +168,35 @@ export function groupAttendanceByDay(records: AttendanceRecord[]): DaySummary[] 
       durationMs,
       outsideMs,
       hybridSplit,
+      meetings: [],
+      meetingMs: 0,
     });
+  }
+
+  // Approved meetings add their time to their work day (the server's workDay: the start date, or the day before
+  // for a meeting before 6 AM). A day that is still open keeps counting live and gets the meeting time once closed.
+  for (const m of meetings) {
+    if (m.status !== "APPROVED" || !m.workDay || !m.creditMs || m.creditMs <= 0) continue;
+    const [y, mo, d] = m.workDay.split("-").map(Number);
+    const key = `${y}-${mo - 1}-${d}`;
+    let day = summaries.find((s) => s.dateKey === key);
+    if (!day) {
+      day = {
+        dateKey: key,
+        date: new Date(y, mo - 1, d, 12),
+        checkIn: null,
+        checkOut: null,
+        durationMs: 0,
+        outsideMs: null,
+        hybridSplit: null,
+        meetings: [],
+        meetingMs: 0,
+      };
+      summaries.push(day);
+    }
+    day.meetings.push({ id: m.id, title: m.title, startAt: m.startAt, endAt: m.endAt, creditMs: m.creditMs });
+    day.meetingMs += m.creditMs;
+    if (day.durationMs !== null) day.durationMs += m.creditMs;
   }
 
   return summaries.sort((a, b) => b.date.getTime() - a.date.getTime());

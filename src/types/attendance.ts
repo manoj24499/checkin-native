@@ -210,15 +210,28 @@ export interface OvertimeRequestInput {
   reason: string;
 }
 
-/** A meeting the employee added outside their shift hours (see /api/mobile/me/meetings). Takes effect at once. */
+export type MeetingStatus = "PENDING" | "APPROVED" | "REJECTED";
+
+/**
+ * A meeting the employee added outside their shift hours (see /api/mobile/me/meetings). It waits for the admin's
+ * approval; once approved, its time is added to the worked hours of `workDay`.
+ */
 export interface Meeting {
   id: string;
   title: string;
   startAt: string;
   endAt: string;
   createdAt: string;
-  /** Not finished yet, so it can still be cancelled. */
+  /** Not finished yet. */
   upcoming: boolean;
+  /** Absent from servers older than 12 Dec 2026 (meetings there needed no approval). */
+  status?: MeetingStatus;
+  /** IST "YYYY-MM-DD" its hours count on: the start date, or the day before if it starts before 6:00 AM. */
+  workDay?: string;
+  /** Can still be cancelled: pending, or approved and not finished. */
+  canCancel?: boolean;
+  /** APPROVED only: milliseconds added to `workDay`'s worked hours (the part not already inside a check-in). */
+  creditMs?: number | null;
 }
 
 export interface MeetingInput {

@@ -40,6 +40,7 @@ import {
   useResolvedGeofenceTarget,
   useGeofence,
   useRecentAttendance,
+  useMeetingCredits,
   useTimedPermissions,
   useOvertimeStatus,
   useTodayLeave,
@@ -177,9 +178,11 @@ export function DashboardScreen() {
   const fieldVisitY = useRef(0);
   const [visitSignal, setVisitSignal] = useState(0);
 
+  // Approved meetings from the last 2 weeks add their time to the day they count on (weekly chart, Today's total).
+  const meetingCreditsQuery = useMeetingCredits(14);
   const daySummaries = useMemo(
-    () => groupAttendanceByDay(recentQuery.data?.records ?? []),
-    [recentQuery.data],
+    () => groupAttendanceByDay(recentQuery.data?.records ?? [], meetingCreditsQuery.data ?? []),
+    [recentQuery.data, meetingCreditsQuery.data],
   );
 
   // Today's open (not yet checked out) session, straight from the same

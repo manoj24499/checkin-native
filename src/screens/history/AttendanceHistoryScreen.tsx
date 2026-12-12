@@ -17,7 +17,7 @@ import {
 } from "@/components/ui";
 import { renderIcon } from "@/components/ui/Icon";
 import { HybridMinutesChips } from "@/components/dashboard/HybridSegmentCard";
-import { useAttendanceHistory } from "@/hooks";
+import { useAttendanceHistory, useMeetingCredits } from "@/hooks";
 import { groupAttendanceByDay, formatDuration, type DaySummary } from "@/utils/attendanceGrouping";
 import { getErrorMessage } from "@/utils/errors";
 import { colors, fontFamilies, motion, spacing, typography } from "@/theme";
@@ -113,13 +113,15 @@ function DetailRow({ label, children, last }: { label: string; children: React.R
 export function AttendanceHistoryScreen() {
   const navigation = useNavigation();
   const query = useAttendanceHistory();
+  // Approved meetings add their time to the day they count on (see groupAttendanceByDay).
+  const meetingsQuery = useMeetingCredits();
   const [offset, setOffset] = useState(0);
   const [sel, setSel] = useState<number | null>(null);
 
   const days = useMemo(() => {
     const records = query.data?.pages.flatMap((page) => page.records) ?? [];
-    return groupAttendanceByDay(records);
-  }, [query.data]);
+    return groupAttendanceByDay(records, meetingsQuery.data ?? []);
+  }, [query.data, meetingsQuery.data]);
 
   const today = new Date();
   const first = new Date(today.getFullYear(), today.getMonth() + offset, 1);
@@ -160,7 +162,8 @@ export function AttendanceHistoryScreen() {
   const selWeekend = selDate.getDay() === 0 || selDate.getDay() === 6;
 
   const present = [...byDay.values()].filter((d) => d.checkIn);
-  const totalMs = present.reduce((a, d) => a + (d.durationMs ?? 0), 0);
+  // Every day in the month, including days with only an approved meeting.
+  const totalMs = [...byDay.values()].reduce((a, d) => a + (d.durationMs ?? 0), 0);
   const avgStartMin = present.length
     ? Math.round(
         present.reduce((a, d) => {
@@ -191,6 +194,7 @@ export function AttendanceHistoryScreen() {
   let pill: [string, "primary" | "success" | "neutral"];
   if (summary?.checkIn && !summary.checkOut && selIsToday) pill = ["In progress", "primary"];
   else if (summary?.checkIn) pill = ["Present", "success"];
+  else if (summary?.meetingMs) pill = ["Meeting", "success"];
   else if (selFuture) pill = ["Upcoming", "neutral"];
   else if (selWeekend) pill = ["Weekend", "neutral"];
   else pill = ["No record", "neutral"];
@@ -310,7 +314,7 @@ export function AttendanceHistoryScreen() {
                               {
                                 backgroundColor: isToday
                                   ? colors.pulse
-                                  : rec?.checkIn
+                                  : rec?.checkIn || rec?.meetingMs
                                     ? colors.liveDot
                                     : "transparent",
                               },
@@ -374,9 +378,24 @@ export function AttendanceHistoryScreen() {
                 </DetailRow>
               ) : null}
             </View>
+          ) : summary?.meetingMs ? (
+            <DetailRow label="Worked">{formatDuration(summary.meetingMs)}</DetailRow>
           ) : (
             <Text style={styles.empty}>{emptyNote}</Text>
           )}
+          {summary?.meetings.length ? (
+            <View style={styles.meetingList}>
+              <Text style={styles.meetingKicker}>APPROVED MEETINGS</Text>
+              {summary.meetings.map((mt) => (
+                <View key={mt.id} style={styles.meetingRow}>
+                  <Text style={styles.meetingText} numberOfLines={1}>
+                    {timeOf(mt.startAt)}–{timeOf(mt.endAt)} · {mt.title}
+                  </Text>
+                  <Text style={styles.meetingMs}>+{formatDuration(mt.creditMs)}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
         </Card>
       </Rise>
     </Screen>
@@ -384,6 +403,11 @@ export function AttendanceHistoryScreen() {
 }
 
 const styles = StyleSheet.create({
+  meetingList: { marginTop: 10, gap: 6 },
+  meetingKicker: { ...typography.statLabel, color: colors.textSecondary },
+  meetingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
+  meetingText: { flex: 1, minWidth: 0, fontSize: 13.5, fontFamily: fontFamilies.regular, color: colors.ink },
+  meetingMs: { fontSize: 13.5, fontFamily: fontFamilies.medium, color: colors.ink },
   content: { paddingHorizontal: spacing.gutter, paddingTop: 12, gap: 12 },
   header: { flexDirection: "row", alignItems: "center", gap: 12 },
   title: { fontSize: 26, lineHeight: 32 },

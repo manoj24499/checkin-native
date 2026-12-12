@@ -28,7 +28,9 @@ export function DayHistoryRow({ day, divider }: DayHistoryRowProps) {
     ? `${timeOf(day.checkIn.timestamp)} → ${day.checkOut ? timeOf(day.checkOut.timestamp) : "live"}`
     : day.checkOut
       ? `→ ${timeOf(day.checkOut.timestamp)}`
-      : "—";
+      : day.meetingMs
+        ? "Meeting"
+        : "—";
 
   const dur = day.durationMs !== null ? formatDuration(day.durationMs) : "—";
   const method = day.checkIn?.method ?? day.checkOut?.method ?? "—";

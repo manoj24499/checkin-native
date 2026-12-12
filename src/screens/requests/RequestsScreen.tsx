@@ -43,6 +43,7 @@ import type {
   OvertimeRequest,
   OvertimeRequestStatus,
   Meeting,
+  MeetingStatus,
   TimeOffType,
   PublicHoliday,
   LateArrival,
@@ -58,6 +59,16 @@ const LEAVE_STATUS_TONE: Record<TimeOffRequestStatus, "success" | "warning" | "d
   PENDING: "warning",
   REJECTED: "danger",
   CANCELLED: "neutral",
+};
+const MEETING_STATUS_TONE: Record<MeetingStatus, "success" | "warning" | "danger"> = {
+  APPROVED: "success",
+  PENDING: "warning",
+  REJECTED: "danger",
+};
+const MEETING_STATUS_LABEL: Record<MeetingStatus, string> = {
+  APPROVED: "Approved",
+  PENDING: "Pending",
+  REJECTED: "Declined",
 };
 const LEAVE_STATUS_LABEL: Record<TimeOffRequestStatus, string> = {
   APPROVED: "Approved",
@@ -550,7 +561,7 @@ export function RequestsScreen() {
           <ActionCard
             kicker="Before or after your shift"
             title="Have a meeting outside shift hours?"
-            body="Add it here. No approval needed: your admin is just told. Meetings during your shift don't need adding."
+            body="Add it here, even if you weren't checked in. Once your admin approves it, its time counts as worked hours on the day you pick. Meetings during your shift don't need adding."
             cta="Add a meeting"
             onPress={() => setSheet("meeting")}
           />
@@ -568,12 +579,20 @@ export function RequestsScreen() {
                   <Text style={styles.rqTitle}>
                     {formatTime(m.startAt)} – {formatTime(m.endAt)}
                   </Text>
-                  <StatusBadge label={m.upcoming ? "Added" : "Done"} tone={m.upcoming ? "success" : "neutral"} />
+                  <StatusBadge
+                    label={m.status ? MEETING_STATUS_LABEL[m.status] : m.upcoming ? "Added" : "Done"}
+                    tone={m.status ? MEETING_STATUS_TONE[m.status] : m.upcoming ? "success" : "neutral"}
+                  />
                 </View>
                 <Text style={styles.rqMeta}>
                   {formatDateWithWeekday(m.startAt)} · {m.title}
                 </Text>
-                {m.upcoming ? (
+                {m.workDay && m.status !== "REJECTED" ? (
+                  <Text style={styles.rqMeta}>
+                    {m.status === "APPROVED" ? "Counted on" : "Will count on"} {formatDateWithWeekday(`${m.workDay}T12:00:00+05:30`)}
+                  </Text>
+                ) : null}
+                {(m.canCancel ?? m.upcoming) ? (
                   <Pressable
                     onPress={() => handleCancelMeeting(m.id)}
                     disabled={cancellingMeetingId === m.id}
