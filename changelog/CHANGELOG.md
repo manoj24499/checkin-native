@@ -164,3 +164,9 @@ for `570a1c1`: header, § 12, § 25, § 26. No backend changes after `315fb3c`.
     - Files: `src/utils/attendanceGrouping.ts`, `src/hooks/useMeetings.ts`, `src/hooks/index.ts`,
       `src/screens/history/AttendanceHistoryScreen.tsx`, `src/screens/dashboard/DashboardScreen.tsx`,
       `src/components/dashboard/WeeklyHoursChart.tsx`, `src/components/attendance/DayHistoryRow.tsx`.
+
+## 2026-12-15
+
+- **History month hours in hours and minutes.** The History screen's "Hours" stat was rounded to whole hours
+  ("177h"); it now shows "176h 30m" like every other duration in the app (day rows, Home, weekly chart, day
+  detail already used "8h 50m"). File: `src/screens/history/AttendanceHistoryScreen.tsx`.

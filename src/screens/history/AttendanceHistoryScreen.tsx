@@ -178,7 +178,7 @@ export function AttendanceHistoryScreen() {
       : `${String(Math.floor(avgStartMin / 60)).padStart(2, "0")}:${String(avgStartMin % 60).padStart(2, "0")}`;
   const stats = [
     { label: "Days", value: String(present.length) },
-    { label: "Hours", value: `${Math.round(totalMs / 3_600_000)}h` },
+    { label: "Hours", value: formatDuration(totalMs) },
     { label: "Avg in", value: avgIn },
     { label: "Outside", value: formatDuration(present.reduce((a, d) => a + (d.outsideMs ?? 0), 0)) },
   ];
