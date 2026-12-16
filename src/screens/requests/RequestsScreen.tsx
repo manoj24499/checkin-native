@@ -478,7 +478,7 @@ export function RequestsScreen() {
                   <StatusBadge label={PERMISSION_STATUS_LABEL[p.status]} tone={PERMISSION_STATUS_TONE[p.status]} />
                 </View>
                 <Text style={styles.rqMeta}>{formatDateWithWeekday(p.startTime)}</Text>
-                {p.status === "pending" || (p.status === "scheduled" && new Date(p.startTime).getTime() > Date.now()) ? (
+                {new Date(p.startTime).getTime() > Date.now() ? (
                   <Pressable
                     onPress={() => handleCancelOther(p.id, cancelPermission.mutateAsync)}
                     disabled={cancellingOtherId === p.id}

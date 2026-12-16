@@ -15,7 +15,7 @@ import {
 } from "@/components/ui";
 import { pingIntervalMs } from "@/services/locationTracking";
 import { useTrackingFixStore } from "@/store/trackingFixStore";
-import { formatElapsed, formatDuration, computeWorkedMs } from "@/utils/attendanceGrouping";
+import { formatElapsed, formatDuration, computeWorkedMs, computePausedMs } from "@/utils/attendanceGrouping";
 import { formatDistance } from "@/utils/geo";
 import { colors, fontFamilies, gradients, radius, spacing, typography } from "@/theme";
 import type { AttendancePauseInterval } from "@/types";
@@ -168,8 +168,12 @@ export function PresenceCard({
   const elapsedMs = checkedIn ? Math.max(0, pauseAdjustedMs - transitMs) : 0;
   const openPause = pauses.find((p) => !p.resumedAt) ?? null;
   const outsideMs = openPause ? Math.max(0, now - new Date(openPause.pausedAt).getTime()) : 0;
-  // Total paused today (closed pauses + the current one if still open).
-  const totalOutsideMs = checkInMs ? Math.max(0, now - checkInMs - pauseAdjustedMs) : 0;
+  // The open pause's own reason when the server sends it (since 16 Dec), else the screen's guess.
+  const openReason = openPause?.reason ? (openPause.reason === "permission" ? "permission" : "geofence") : pauseReason;
+  // Today's totals (closed pauses + the current one if still open), outside and permission apart. Pauses without a
+  // reason (older server) count as outside, as before.
+  const totalOutsideMs = checkInMs ? computePausedMs(new Date(now), pauses.filter((p) => p.reason !== "permission")) : 0;
+  const totalPermissionMs = checkInMs ? computePausedMs(new Date(now), pauses.filter((p) => p.reason === "permission")) : 0;
   const nextPingSec =
     isTracking && checkInMs
       ? Math.floor((pingIntervalMs() - ((now - checkInMs) % pingIntervalMs())) / 1000)
@@ -205,7 +209,7 @@ export function PresenceCard({
 
   // Status chip: Live (green, pulsing) or one of the other presence states.
   const chip: { label: string; fg: string; bg: string; border?: string } | "live" = isPaused
-    ? { label: pauseReason === "permission" ? "Paused · on permission" : "Paused · outside range", fg: AMBER, bg: AMBER_BG }
+    ? { label: openReason === "permission" ? "Paused · on permission" : "Paused · outside range", fg: AMBER, bg: AMBER_BG }
     : checkedIn
       ? pendingSync
         ? { label: "Pending sync", fg: AMBER, bg: AMBER_BG }
@@ -216,8 +220,8 @@ export function PresenceCard({
 
   // Only the out-of-the-ordinary states get a caption (the mockup's normal state has none).
   const caption = isPaused
-    ? pauseReason === "permission"
-      ? "This time won't count while your requested permission is active."
+    ? openReason === "permission"
+      ? "This time won't count while you're on permission. Back early? Tap \"I'm back\" below."
       : "You're outside your assigned area — this time won't count until you're back in range."
     : checkedIn
       ? pendingSync
@@ -369,20 +373,23 @@ export function PresenceCard({
         <LegendItem swatch={styles.swRemaining} label="Remaining" />
       </View>
 
-      {caption || (isPaused && openPause) || totalOutsideMs > 0 ? (
+      {caption || (isPaused && openPause) || totalOutsideMs > 0 || totalPermissionMs > 0 ? (
         <View style={styles.notes}>
           {caption ? <Text style={styles.caption}>{caption}</Text> : null}
           {isPaused && openPause ? (
             <View style={[styles.chip, styles.outsidePill]}>
               <View style={[styles.chipDot, { backgroundColor: AMBER }]} />
               <Text style={[styles.chipLabel, { color: AMBER }]}>
-                {`${pauseReason === "permission" ? "On permission" : "Outside"}: ${formatElapsed(outsideMs)}`}
+                {`${openReason === "permission" ? "On permission" : "Outside"}: ${formatElapsed(outsideMs)}`}
               </Text>
             </View>
           ) : null}
           {/* Persists after returning in-range — today's total across every pause (open or closed). */}
           {totalOutsideMs > 0 ? (
             <Text style={styles.outsideTotal}>Outside today: {formatDuration(totalOutsideMs)}</Text>
+          ) : null}
+          {totalPermissionMs > 0 ? (
+            <Text style={styles.outsideTotal}>On permission today: {formatDuration(totalPermissionMs)}</Text>
           ) : null}
         </View>
       ) : null}

@@ -15,6 +15,8 @@ export const endpoints = {
   pushToken: "/api/mobile/me/push-token",
   timedPermission: "/api/mobile/me/timed-permission",
   timedPermissionItem: (id: string) => `/api/mobile/me/timed-permission/${id}`,
+  timedPermissionEnd: (id: string) => `/api/mobile/me/timed-permission/${id}/end`,
+  dayBreakdown: "/api/mobile/me/day-breakdown",
   overtime: "/api/mobile/me/overtime",
   overtimeItem: (id: string) => `/api/mobile/me/overtime/${id}`,
   birthdays: "/api/mobile/me/birthdays",

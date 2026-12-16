@@ -8,6 +8,43 @@ export type AttendanceMethod = "QR" | "PIN";
 export interface AttendancePauseInterval {
   pausedAt: string;
   resumedAt: string | null;
+  /** Why it paused (server sends it since 16 Dec): a permission, a break between check-out and check-in again,
+   * or away from the work area. Missing on older servers: treated as away. */
+  reason?: "geofence" | "permission" | "break";
+}
+
+/** A permission of a work day (GET /api/mobile/me/day-breakdown). Every permission pauses work whatever the
+ * admin decided; `status` is the decision on record. */
+export interface DayPermission {
+  id: string;
+  /** Work day, "YYYY-MM-DD" (IST). */
+  dayKey: string;
+  startTime: string;
+  endTime: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  pausedFrom: string | null;
+  pausedTo: string | null;
+  pausedMs: number;
+  /** Entered by an admin (manual entry). */
+  manual: boolean;
+  /** Why there is no pause (null when there is one). Missing on an older server. */
+  notPaused?: "upcoming" | "running" | "outside" | null;
+}
+
+/** An overtime request of a work day, with the time worked past the shift end (null: no shift that day). */
+export interface DayOvertime {
+  id: string;
+  dayKey: string;
+  estimatedEndAt: string;
+  reason: string;
+  status: "PENDING" | "APPROVED" | "REJECTED";
+  workSummary: string | null;
+  overtimeMs: number | null;
+}
+
+export interface DayBreakdownExtras {
+  permissions: DayPermission[];
+  overtime: DayOvertime[];
 }
 
 /** Today's (or a past day's) minutes per place — HYBRID only. Each figure is
@@ -178,6 +215,10 @@ export interface TimedPermission {
   startTime: string;
   endTime: string;
   status: TimedPermissionStatus;
+  /** Work is paused by it right now, whatever the admin decided (every permission pauses since 16 Dec). */
+  pauseOpen?: boolean;
+  /** When the employee ended it early with "I'm back" (the server sends it since 16 Dec). */
+  endedEarlyAt?: string | null;
 }
 
 export interface TimedPermissionRequest {

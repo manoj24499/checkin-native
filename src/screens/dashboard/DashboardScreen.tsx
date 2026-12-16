@@ -230,8 +230,13 @@ export function DashboardScreen() {
   // for display, that's the most recent non-resolved one (a rejected one is
   // still worth showing so the employee sees the decline).
   const permissions = hasActiveSession ? permissionsQuery.data ?? [] : [];
-  const currentPermission = permissions.find((p) => p.status !== "resolved") ?? null;
-  const pauseReason: "geofence" | "permission" = currentPermission?.status === "active" ? "permission" : "geofence";
+  // The one pausing work now (any decision pauses since 16 Dec), else the next one still to come today.
+  const currentPermission =
+    permissions.find((p) => p.pauseOpen) ??
+    permissions.find((p) => p.status !== "resolved" && (p.pauseOpen === undefined || new Date(p.endTime).getTime() > Date.now())) ??
+    null;
+  const pauseReason: "geofence" | "permission" =
+    currentPermission && (currentPermission.pauseOpen ?? currentPermission.status === "active") ? "permission" : "geofence";
 
   // The active overtime request, if any — "active" (not yet closed out at a
   // checkout) is the only thing that matters for showing this and hiding
