@@ -13,13 +13,15 @@
       "backgroundColor": "#0A0A0A"
     },
     "ios": {
-      "bundleIdentifier": "com.anonymous.checkinapp",
-      "supportsTablet": true,
+      "bundleIdentifier": "com.inzivo.checkin",
+      "supportsTablet": false,
+      "buildNumber": "1",
       "infoPlist": {
         "UIBackgroundModes": [
           "location",
           "fetch"
-        ]
+        ],
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
