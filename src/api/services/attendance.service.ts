@@ -11,6 +11,7 @@ import type {
   ScanResult,
   TimedPermission,
   TimedPermissionRequest,
+  DayBreakdownExtras,
 } from "@/types";
 
 export const attendanceService = {
@@ -43,7 +44,7 @@ export const attendanceService = {
       .then((r) => r.data.permissions);
   },
 
-  /** Self-declared pause window — takes effect immediately, no approval step. */
+  /** Asks for a pause window; it only pauses work once an admin approves it. */
   requestTimedPermission(payload: TimedPermissionRequest) {
     return apiClient.post<TimedPermission>(endpoints.timedPermission, payload).then((r) => r.data);
   },
@@ -56,6 +57,17 @@ export const attendanceService = {
   /** Withdraws a pending permission, or an approved one that hasn't started yet. */
   cancelTimedPermission(id: string) {
     return apiClient.delete(endpoints.timedPermissionItem(id)).then(() => undefined);
+  },
+
+  /** Permissions and overtime per work day for the last `days` days (History's day breakdown). */
+  getDayBreakdown(days = 400) {
+    return apiClient.get<DayBreakdownExtras>(endpoints.dayBreakdown, { params: { days } }).then((r) => r.data);
+  },
+
+  /** "I'm back": ends a running approved permission now. The server checks the position against the work area
+   * (not needed for field workers, or hybrid while travelling). */
+  endTimedPermission(id: string, coords: { latitude: number; longitude: number; accuracy: number | null } | null) {
+    return apiClient.post<{ ok: true; endedAt: string }>(endpoints.timedPermissionEnd(id), coords ?? {}).then((r) => r.data);
   },
 
   /** Withdraws an overtime request that hasn't been closed out at check-out yet. */

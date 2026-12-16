@@ -17,7 +17,7 @@ import {
 } from "@/components/ui";
 import { renderIcon } from "@/components/ui/Icon";
 import { HybridMinutesChips } from "@/components/dashboard/HybridSegmentCard";
-import { useAttendanceHistory, useMeetingCredits } from "@/hooks";
+import { useAttendanceHistory, useDayBreakdown, useHolidays, useLeaveRequests, useMeetingCredits } from "@/hooks";
 import { groupAttendanceByDay, formatDuration, type DaySummary } from "@/utils/attendanceGrouping";
 import { getErrorMessage } from "@/utils/errors";
 import { colors, fontFamilies, motion, spacing, typography } from "@/theme";
@@ -115,13 +115,18 @@ export function AttendanceHistoryScreen() {
   const query = useAttendanceHistory();
   // Approved meetings add their time to the day they count on (see groupAttendanceByDay).
   const meetingsQuery = useMeetingCredits();
+  // Permissions and overtime per day, shown separately in the day detail.
+  const breakdownQuery = useDayBreakdown();
+  // Leave (approved or waiting) and public holidays, shown on the calendar and in the day detail.
+  const leaveQuery = useLeaveRequests();
+  const holidaysQuery = useHolidays();
   const [offset, setOffset] = useState(0);
   const [sel, setSel] = useState<number | null>(null);
 
   const days = useMemo(() => {
     const records = query.data?.pages.flatMap((page) => page.records) ?? [];
-    return groupAttendanceByDay(records, meetingsQuery.data ?? []);
-  }, [query.data, meetingsQuery.data]);
+    return groupAttendanceByDay(records, meetingsQuery.data ?? [], breakdownQuery.data);
+  }, [query.data, meetingsQuery.data, breakdownQuery.data]);
 
   const today = new Date();
   const first = new Date(today.getFullYear(), today.getMonth() + offset, 1);
@@ -154,12 +159,24 @@ export function AttendanceHistoryScreen() {
     );
   }
 
+  // "YYYY-MM-DD" of a local date; leave and holiday dates arrive as UTC midnight ISO strings of the calendar date.
+  const ymd = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const leaveOn = (d: Date) => {
+    const k = ymd(d);
+    return (leaveQuery.data?.requests ?? []).find(
+      (r) => (r.status === "APPROVED" || r.status === "PENDING") && r.startDate.slice(0, 10) <= k && k <= r.endDate.slice(0, 10),
+    );
+  };
+  const holidayOn = (d: Date) => (holidaysQuery.data ?? []).find((h) => h.date.slice(0, 10) === ymd(d));
+
   const selDay = sel ?? (isCur ? today.getDate() : len);
   const summary = byDay.get(selDay);
   const selDate = new Date(y, m, selDay);
   const selIsToday = sameDay(selDate, today);
   const selFuture = selDate > today && !selIsToday;
   const selWeekend = selDate.getDay() === 0 || selDate.getDay() === 6;
+  const selLeave = leaveOn(selDate);
+  const selHoliday = holidayOn(selDate);
 
   const present = [...byDay.values()].filter((d) => d.checkIn);
   // Every day in the month, including days with only an approved meeting.
@@ -195,11 +212,18 @@ export function AttendanceHistoryScreen() {
   if (summary?.checkIn && !summary.checkOut && selIsToday) pill = ["In progress", "primary"];
   else if (summary?.checkIn) pill = ["Present", "success"];
   else if (summary?.meetingMs) pill = ["Meeting", "success"];
+  else if (selLeave?.status === "APPROVED") pill = ["On leave", "success"];
+  else if (selHoliday) pill = ["Holiday", "neutral"];
+  else if (selLeave) pill = ["Leave pending", "neutral"];
   else if (selFuture) pill = ["Upcoming", "neutral"];
   else if (selWeekend) pill = ["Weekend", "neutral"];
   else pill = ["No record", "neutral"];
 
-  const emptyNote = selWeekend
+  const emptyNote = selLeave
+    ? "No check-in: on leave this day."
+    : selHoliday
+      ? "Public holiday."
+      : selWeekend
     ? "Not a working day."
     : selFuture
       ? "Nothing recorded yet."
@@ -208,6 +232,15 @@ export function AttendanceHistoryScreen() {
   const monthKey = `${y}-${m}`;
   const hasHybrid = !!summary?.hybridSplit;
   const hasOutside = !!summary?.outsideMs;
+  // Rows after "Worked", in order; the last one drops its divider.
+  const extraRows = [
+    hasHybrid && "where",
+    !!summary?.permissionMs && "permission",
+    hasOutside && "outside",
+    !!summary?.meetingMs && "meetings",
+    !!summary?.overtime.length && "overtime",
+  ].filter(Boolean) as string[];
+  const isLast = (row: string) => extraRows[extraRows.length - 1] === row;
 
   return (
     <Screen
@@ -316,7 +349,9 @@ export function AttendanceHistoryScreen() {
                                   ? colors.pulse
                                   : rec?.checkIn || rec?.meetingMs
                                     ? colors.liveDot
-                                    : "transparent",
+                                    : leaveOn(date)?.status === "APPROVED"
+                                      ? colors.success
+                                      : "transparent",
                               },
                             ]}
                           />
@@ -336,6 +371,10 @@ export function AttendanceHistoryScreen() {
             <View style={styles.legendItem}>
               <View style={[styles.legendDot, { backgroundColor: colors.pulse }]} />
               <Text style={styles.legendText}>Today</Text>
+            </View>
+            <View style={styles.legendItem}>
+              <View style={[styles.legendDot, { backgroundColor: colors.success }]} />
+              <Text style={styles.legendText}>Leave</Text>
             </View>
           </View>
         </Card>
@@ -359,11 +398,11 @@ export function AttendanceHistoryScreen() {
                   <Text style={[styles.rwValue, { color: colors.accentText }]}>Still in</Text>
                 )}
               </DetailRow>
-              <DetailRow label="Worked" last={!hasHybrid && !hasOutside}>
+              <DetailRow label="Worked" last={extraRows.length === 0}>
                 {summary.durationMs !== null ? formatDuration(summary.durationMs) : "Counting…"}
               </DetailRow>
               {summary.hybridSplit ? (
-                <DetailRow label="Where" last={!hasOutside}>
+                <DetailRow label="Where" last={isLast("where")}>
                   <HybridMinutesChips
                     office={summary.hybridSplit.officeMs / 60_000}
                     home={summary.hybridSplit.homeMs / 60_000}
@@ -372,9 +411,24 @@ export function AttendanceHistoryScreen() {
                   />
                 </DetailRow>
               ) : null}
+              {summary.permissionMs ? (
+                <DetailRow label="Permission" last={isLast("permission")}>
+                  {formatDuration(summary.permissionMs)}
+                </DetailRow>
+              ) : null}
               {summary.outsideMs ? (
-                <DetailRow label="Outside" last>
+                <DetailRow label="Outside / breaks" last={isLast("outside")}>
                   {formatDuration(summary.outsideMs)}
+                </DetailRow>
+              ) : null}
+              {summary.meetingMs ? (
+                <DetailRow label="Meetings (in worked)" last={isLast("meetings")}>
+                  {formatDuration(summary.meetingMs)}
+                </DetailRow>
+              ) : null}
+              {summary.overtime.length ? (
+                <DetailRow label="Overtime (in worked)" last={isLast("overtime")}>
+                  {summary.overtimeMs == null ? "No shift" : formatDuration(summary.overtimeMs)}
                 </DetailRow>
               ) : null}
             </View>
@@ -383,6 +437,58 @@ export function AttendanceHistoryScreen() {
           ) : (
             <Text style={styles.empty}>{emptyNote}</Text>
           )}
+          {selLeave || selHoliday ? (
+            <View style={styles.meetingList}>
+              {selLeave ? (
+                <View style={styles.meetingRow}>
+                  <Text style={styles.meetingText}>
+                    Leave · {LEAVE_LABEL[selLeave.type]}
+                    {selLeave.days === 0.5 ? " (half day)" : ""}
+                  </Text>
+                  <Text style={[styles.meetingMs, { color: selLeave.status === "APPROVED" ? colors.success : colors.textSecondary }]}>
+                    {selLeave.status === "APPROVED" ? "Approved" : "Waiting for approval"}
+                  </Text>
+                </View>
+              ) : null}
+              {selHoliday ? (
+                <View style={styles.meetingRow}>
+                  <Text style={styles.meetingText}>Public holiday</Text>
+                  <Text style={styles.meetingMs}>{selHoliday.name}</Text>
+                </View>
+              ) : null}
+            </View>
+          ) : null}
+          {summary?.permissions.length ? (
+            <View style={styles.meetingList}>
+              <Text style={styles.meetingKicker}>PERMISSIONS</Text>
+              {summary.permissions.map((p) => (
+                <View key={p.id} style={styles.meetingRow}>
+                  <Text style={styles.meetingText} numberOfLines={2}>
+                    {timeOf(p.pausedFrom ?? p.startTime)}–{p.pausedTo ? timeOf(p.pausedTo) : p.pausedFrom ? "now" : timeOf(p.endTime)} ·{" "}
+                    {p.manual ? "Added by admin" : PERMISSION_DECISION[p.status]}
+                  </Text>
+                  <Text style={styles.meetingMs}>{p.pausedFrom ? formatDuration(p.pausedMs) : NOT_PAUSED[p.notPaused ?? "upcoming"]}</Text>
+                </View>
+              ))}
+            </View>
+          ) : null}
+          {summary?.overtime.length ? (
+            <View style={styles.meetingList}>
+              <Text style={styles.meetingKicker}>OVERTIME</Text>
+              {summary.overtime.map((o) => (
+                <View key={o.id} style={{ gap: 2 }}>
+                  <View style={styles.meetingRow}>
+                    <Text style={styles.meetingText} numberOfLines={1}>
+                      Until {timeOf(o.estimatedEndAt)} · {PERMISSION_DECISION[o.status]}
+                    </Text>
+                    <Text style={styles.meetingMs}>{o.overtimeMs == null ? "No shift" : formatDuration(o.overtimeMs)}</Text>
+                  </View>
+                  <Text style={styles.otNote}>Reason: {o.reason}</Text>
+                  {o.workSummary ? <Text style={styles.otNote}>Summary: {o.workSummary}</Text> : null}
+                </View>
+              ))}
+            </View>
+          ) : null}
           {summary?.meetings.length ? (
             <View style={styles.meetingList}>
               <Text style={styles.meetingKicker}>APPROVED MEETINGS</Text>
@@ -402,7 +508,14 @@ export function AttendanceHistoryScreen() {
   );
 }
 
+const NOT_PAUSED = { upcoming: "Not started yet", running: "Not paused yet", outside: "Outside work time" } as const;
+
+const LEAVE_LABEL = { CASUAL: "Casual", SICK: "Sick", EARNED: "Earned" } as const;
+
+const PERMISSION_DECISION = { PENDING: "Waiting for approval", APPROVED: "Approved", REJECTED: "Declined" } as const;
+
 const styles = StyleSheet.create({
+  otNote: { fontSize: 12.5, fontFamily: fontFamilies.regular, color: colors.textSecondary },
   meetingList: { marginTop: 10, gap: 6 },
   meetingKicker: { ...typography.statLabel, color: colors.textSecondary },
   meetingRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },

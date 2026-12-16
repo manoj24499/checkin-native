@@ -48,7 +48,7 @@ export function PermissionRequestSheet({ onDone }: { onDone: () => void }) {
     <View>
       <Text style={styles.blurb}>
         Your clock stops between these two times, so the gap reads as agreed time out — not as you gone missing.
-        Takes effect immediately, no approval needed.
+        Your admin is notified; work time pauses during it either way. Back early? Tap "I'm back" on Home.
       </Text>
 
       <View style={styles.pickerBlock}>

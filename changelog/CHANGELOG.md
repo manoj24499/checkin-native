@@ -170,3 +170,39 @@ for `570a1c1`: header, § 12, § 25, § 26. No backend changes after `315fb3c`.
 - **History month hours in hours and minutes.** The History screen's "Hours" stat was rounded to whole hours
   ("177h"); it now shows "176h 30m" like every other duration in the app (day rows, Home, weekly chart, day
   detail already used "8h 50m"). File: `src/screens/history/AttendanceHistoryScreen.tsx`.
+
+## 2026-12-16
+
+- **"I'm back" on a running permission.** Home's "Timed permission" row shows an **I'm back** button while an
+  approved permission is pausing work. It sends the current position to
+  `POST /api/mobile/me/timed-permission/{id}/end`, which ends the pause now if the employee is in their work area;
+  the server's message is shown otherwise. A permission ended early shows "· back at 4:30 PM".
+  Files: `src/components/dashboard/PermissionStatusCard.tsx`, `src/hooks/useCancelRequests.ts` (`useEndTimedPermission`),
+  `src/hooks/index.ts`, `src/api/endpoints.ts`, `src/api/services/attendance.service.ts`, `src/types/attendance.ts`.
+- **"I'm back" after the permission's end too.** The button now stays after the end time while work is still
+  paused: within 15 minutes of the end it counts from the end time, later from the tap. File:
+  `src/components/dashboard/PermissionStatusCard.tsx`.
+- **Every permission pauses work; History day breakdown.**
+  - The server now pauses work for every permission asked for, whatever the admin decides. "I'm back" follows the
+    server's `pauseOpen`; Cancel shows until the permission starts; Home picks the permission pausing work now.
+    Request sheet text updated. Files: `PermissionStatusCard.tsx`, `RequestsScreen.tsx`, `PermissionRequestSheet.tsx`,
+    `DashboardScreen.tsx`, `src/types/attendance.ts`.
+  - Overlapping pauses are counted once (`pausedMsWithin` in `src/utils/attendanceGrouping.ts`, same as the backend).
+  - History day detail shows Worked, Permission, Outside / breaks, Meetings and Overtime separately, plus Permissions
+    (times, decision) and Overtime (until, decision, reason, summary, time past shift end) lists. New
+    `useDayBreakdown` (GET `/api/mobile/me/day-breakdown`); pauses carry `reason`; `DaySummary` gains
+    `permissionMs`, `permissions`, `overtime`, `overtimeMs`. Files: `src/utils/attendanceGrouping.ts`,
+    `src/screens/history/AttendanceHistoryScreen.tsx`, `src/hooks/useDayBreakdown.ts`, `src/hooks/index.ts`,
+    `src/api/endpoints.ts`, `src/api/services/attendance.service.ts`.
+- **Leave and holidays in History.** The calendar marks approved leave days with a green dot (legend "Leave"); the
+  day badge reads "On leave", "Leave pending" or "Holiday"; the day detail shows "Leave · Casual / Sick / Earned"
+  (half day noted) with Approved / Waiting for approval, and "Public holiday · name". Uses the existing
+  `useLeaveRequests` (this year's requests) and `useHolidays`. File: `src/screens/history/AttendanceHistoryScreen.tsx`.
+- **Home: outside time and permission time apart.** The hero card's "Outside today" counted permission time too.
+  It now shows "Outside today" (away from the area, breaks) and "On permission today" separately, using the pause
+  `reason` that `/api/kiosk/status` sends since 16 Dec (older server: all counted as outside, as before). The live
+  chip, status label and caption use the open pause's own reason; the caption points to "I'm back".
+  File: `src/components/dashboard/PresenceCard.tsx`.
+- **History permission label.** Instead of "Not started", a permission with no paused time shows "Not started yet",
+  "Not paused yet" or "Outside work time" (server `notPaused`). The server now adds missed permission pauses itself.
+  Files: `src/screens/history/AttendanceHistoryScreen.tsx`, `src/types/attendance.ts`.
