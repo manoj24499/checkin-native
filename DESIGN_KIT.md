@@ -1,4 +1,4 @@
-# Inzivo Design Kit — Redesign 2 ("light, glowing, animated")
+# Trawos Design Kit — Redesign 2 ("light, glowing, animated")
 
 Reference for porting screens to the new mockups (`design2/project/*.dc.html`, 390x844). Everything below is
 exported from `@/theme` and `@/components/ui`. Old token/component names still compile; prefer the names
@@ -67,7 +67,7 @@ marked **new**.
 | **new** `cardTitle` | Inter 600, 15 — "Leave left this year" |
 | **new** `button` | Inter 600, 16 |
 | **new** `link` | Inter 500, 13 — accent links |
-| **new** `wordmark` | Space Grotesk 700, 15, ls 2 — "INZIVO" |
+| **new** `wordmark` | Space Grotesk 700, 15, ls 2 — "TRAWOS" |
 | `body` / `bodyStrong` / `caption` / `label` | Inter 15/400, 15/600, 13/400, 13/600 |
 
 `fontFamilies` (**new**): `regular`, `medium`, `semiBold`, `bold` (Inter), `display500` (`SpaceGrotesk_500Medium`),

@@ -20,11 +20,11 @@ import { colors, radius, spacing, typography } from "@/theme";
 /** Steps for the phone brands that kill background apps even with battery saving off. */
 function oemHint(): string {
   const brand = (Device.brand ?? "").toLowerCase();
-  if (/xiaomi|redmi|poco/.test(brand)) return "Xiaomi/Redmi/POCO: Settings > Apps > Manage apps > Inzivo > turn on Autostart, and set Battery saver to No restrictions.";
-  if (/oppo|realme|oneplus/.test(brand)) return "Oppo/Realme/OnePlus: Settings > Apps > Inzivo > Battery usage > Allow background activity, and turn on Auto-launch.";
-  if (/vivo|iqoo/.test(brand)) return "Vivo/iQOO: Settings > Battery > Background power consumption > Inzivo > Allow, and turn on Autostart.";
-  if (/samsung/.test(brand)) return "Samsung: Settings > Battery > Background usage limits > Never sleeping apps > add Inzivo.";
-  if (/huawei|honor/.test(brand)) return "Huawei/Honor: Settings > Apps > App launch > Inzivo > Manage manually, allow all three switches.";
+  if (/xiaomi|redmi|poco/.test(brand)) return "Xiaomi/Redmi/POCO: Settings > Apps > Manage apps > Trawos > turn on Autostart, and set Battery saver to No restrictions.";
+  if (/oppo|realme|oneplus/.test(brand)) return "Oppo/Realme/OnePlus: Settings > Apps > Trawos > Battery usage > Allow background activity, and turn on Auto-launch.";
+  if (/vivo|iqoo/.test(brand)) return "Vivo/iQOO: Settings > Battery > Background power consumption > Trawos > Allow, and turn on Autostart.";
+  if (/samsung/.test(brand)) return "Samsung: Settings > Battery > Background usage limits > Never sleeping apps > add Trawos.";
+  if (/huawei|honor/.test(brand)) return "Huawei/Honor: Settings > Apps > App launch > Trawos > Manage manually, allow all three switches.";
   return "On Xiaomi, Oppo, Vivo, Realme and Samsung phones, also allow Autostart (or Run in background) for this app.";
 }
 

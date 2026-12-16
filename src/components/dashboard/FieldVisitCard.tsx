@@ -16,7 +16,7 @@ import { colors, radius, spacing, typography } from "@/theme";
 
 /**
  * Field-worker quick-log card — moved here from the map screen per the
- * "Inzivo Redesign" mockup, so a field employee can log a stop (place name +
+ * "Trawos Redesign" mockup, so a field employee can log a stop (place name +
  * photo) the moment they reach it without opening the map at all. Only
  * rendered by DashboardScreen when the employee is on a Field day and
  * currently checked in.

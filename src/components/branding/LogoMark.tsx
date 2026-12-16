@@ -3,7 +3,7 @@ import { Animated, StyleSheet, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { colors } from "@/theme";
 
-const WORDMARK = "INZIVO";
+const WORDMARK = "TRAWOS";
 
 const GRID = 104; // source design's coordinate grid — all offsets below are in this space
 const DURATION_MS = 1100; // "roughly one second of build" per the source design's own copy
@@ -19,15 +19,15 @@ interface LogoMarkProps {
   /** Bar color — pass colors.textOnDark on a dark panel (e.g. the login
    * hero), defaults to colors.textPrimary for light backgrounds. */
   barColor?: string;
-  /** Diagonal stroke colour. Defaults to the mid lime-green (`colors.limeMid`),
+  /** Stem colour. Defaults to the mid lime-green (`colors.limeMid`),
    * which reads on both the pale background and the lime hero. */
   accentColor?: string;
 }
 
 /**
- * The Inzivo "Z-gate" mark: a top bar, a bottom bar, and a lime-green diagonal
- * stroke between them, wiped into view top-to-bottom. Imported from the
- * "Inzivo Z-gate — Animated" Claude Design project.
+ * The Trawos "Slant T" mark: a top bar and an orange stem leaning under it, the stem wiped into view
+ * top-to-bottom (T for Trawos, "Track Work Status"; replaced the Inzivo "Z-gate" on 16 Dec 2026, same 16–88 box).
+ * Same shapes as the web's components/Logo.tsx.
  *
  * Animation technique deliberately avoids animating SVG geometry (this
  * codebase has no precedent for it, and react-native-svg's clip-path
@@ -63,13 +63,6 @@ export function LogoMark({
   });
   const topOpacity = progress.interpolate({ inputRange: [0, 0.25], outputRange: [0, 1], extrapolate: "clamp" });
 
-  const bottomTranslateX = progress.interpolate({
-    inputRange: [0.35, 0.6],
-    outputRange: [70 * unit, 0],
-    extrapolate: "clamp",
-  });
-  const bottomOpacity = progress.interpolate({ inputRange: [0.35, 0.6], outputRange: [0, 1], extrapolate: "clamp" });
-
   const wipeHeight = wipeProgress.interpolate({
     inputRange: [0.2, 0.55],
     outputRange: [0, size],
@@ -102,23 +95,9 @@ export function LogoMark({
         />
         <Animated.View style={[styles.wipe, { width: size, height: wipeHeight }]}>
           <Svg width={size} height={size} viewBox={`0 0 ${GRID} ${GRID}`} fill="none">
-            <Path d="M88 16 L38 88 H16 L66 16 Z" fill={accentColor} />
+            <Path d="M62 30 L50 88 H36 L48 30 Z" fill={accentColor} />
           </Svg>
         </Animated.View>
-        <Animated.View
-          style={[
-            styles.bar,
-            {
-              left: 16 * unit,
-              top: 74 * unit,
-              width: 72 * unit,
-              height: 14 * unit,
-              backgroundColor: barColor,
-              opacity: bottomOpacity,
-              transform: [{ translateX: bottomTranslateX }],
-            },
-          ]}
-        />
       </View>
       <Animated.Text
         style={[

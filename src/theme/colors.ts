@@ -1,4 +1,4 @@
-// "Inzivo Redesign 2" — light, glowing, animated. Warm off-white page (#F7F5F2), white bordered cards, dark
+// "Trawos Redesign 2" — light, glowing, animated. Warm off-white page (#F7F5F2), white bordered cards, dark
 // ink text, a flat dark-brown "presence" hero panel, and an orange gradient (#FFA64D -> #EF6C00) with DARK
 // text on it for primary buttons, avatars and the centre tab. See DESIGN_KIT.md at the repo root.
 //

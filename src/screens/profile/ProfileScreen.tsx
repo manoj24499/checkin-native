@@ -407,7 +407,7 @@ export function ProfileScreen() {
         />
       </Rise>
 
-      <Text style={styles.footer}>Inzivo · Employee app</Text>
+      <Text style={styles.footer}>Trawos · Employee app</Text>
 
       <Modal
         visible={viewingPhoto}

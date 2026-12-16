@@ -1,4 +1,4 @@
-# Inzivo Check-In — Mobile App (checkin-native) — Full Documentation
+# Trawos Check-In — Mobile App (checkin-native) — Full Documentation
 
 > Purpose of this file: anyone opening this folder should be able to understand **what the app does, what
 > technology it uses, how each part works, and where to look when something breaks**.
@@ -47,7 +47,7 @@
 | File | Status |
 |---|---|
 | `README.md` | **Partly outdated.** It says offline sync is "not wired", push token isn't stored, maps unused, mentions `HoldToConfirmRing` / `PinKeypad` and Expo SDK 57. The code now has full offline queues, push-token registration, Leaflet maps, `SlideToConfirmTrack`, and runs **Expo SDK 54**. Trust this file and the code over README. |
-| `DESIGN_KIT.md` | Current. UI design tokens and component rules ("Inzivo Redesign 2"). Read it before changing any UI. |
+| `DESIGN_KIT.md` | Current. UI design tokens and component rules ("Trawos Redesign 2"). Read it before changing any UI. |
 | `AGENTS.md` / `CLAUDE.md` | Instructions for AI assistants. Note: it links Expo **v57** docs but `package.json` uses **expo 54.0.36** — use the SDK 54 docs (`https://docs.expo.dev/versions/v54.0.0/`) for API questions. |
 | `.eas-build.log`, `.metro.log` | Old log outputs from an EAS build and Metro start. Not used by the app. |
 
@@ -55,7 +55,7 @@
 
 ## 2. What this app is
 
-- **Name:** Inzivo (Expo slug `checkin-app`, Android package `com.anonymous.checkinapp`, EAS owner `zoriah07`).
+- **Name:** Trawos (Expo slug `checkin-app`, Android package `com.anonymous.checkinapp`, EAS owner `zoriah07`).
 - **Who uses it:** employees (not admins).
 - **What it does:**
   - Check in / check out with **PIN + selfie photo + GPS geofence** (or fingerprint-released PIN).
@@ -246,7 +246,7 @@ npx tsc --noEmit
 
 | File | Key contents |
 |---|---|
-| `app.json` | Name **Inzivo**; portrait; light UI; splash `#0A0A0A`; Android package `com.anonymous.checkinapp`; iOS `UIBackgroundModes: location, fetch`; Android permissions (fine/coarse/background location, foreground service (location), camera, record audio, biometric, fingerprint, ignore battery optimizations); plugins: secure-store, location (background + foreground service enabled), camera, image-picker, local-authentication, notifications, build-properties (`usesCleartextTraffic: true` → allows `http://` backends), font; `extra.eas.projectId`. |
+| `app.json` | Name **Trawos**; portrait; light UI; splash `#0A0A0A`; Android package `com.anonymous.checkinapp`; iOS `UIBackgroundModes: location, fetch`; Android permissions (fine/coarse/background location, foreground service (location), camera, record audio, biometric, fingerprint, ignore battery optimizations); plugins: secure-store, location (background + foreground service enabled), camera, image-picker, local-authentication, notifications, build-properties (`usesCleartextTraffic: true` → allows `http://` backends), font; `extra.eas.projectId`. |
 | `eas.json` | Build profiles (above). |
 | `.env` | `EXPO_PUBLIC_API_URL` (required — app throws at start if missing), `EXPO_PUBLIC_DEFAULT_ORG_CODE` (optional). `.env` is git-ignored. |
 | `google-services.json` | Firebase project for Android push (FCM). Must match the package name. |
@@ -925,7 +925,7 @@ added "Check in again" and the date of birth screen, and `0978869` (4 Dec) handl
 **SecureStore keys** (secret): access/refresh tokens (`src/utils/secureStorage.ts`), `checkin.offlinePin.<clientId>`,
 `checkin.pinVerifier.<code>`, `checkin.pinAttempts.<code>`, `checkin.savedPin.<code>`.
 
-> Clearing app data on the phone (Settings → Apps → Inzivo → Clear storage) resets all of the above.
+> Clearing app data on the phone (Settings → Apps → Trawos → Clear storage) resets all of the above.
 
 ---
 
