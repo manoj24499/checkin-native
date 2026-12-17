@@ -20,7 +20,7 @@ interface LoadingViewProps {
 export function LoadingView({ label = "Loading…", animated = false, fullScreen = false }: LoadingViewProps) {
   const content = (
     <View style={styles.container}>
-      <LogoMark animated={animated} size={40} barColor={colors.ink} />
+      <LogoMark animated={animated} size={34} barColor={colors.ink} />
       <ActivityIndicator color={colors.primary} size="large" style={styles.spinner} />
       <Text style={styles.label}>{label}</Text>
     </View>

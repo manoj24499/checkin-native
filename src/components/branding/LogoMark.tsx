@@ -1,49 +1,46 @@
 import { useEffect, useRef } from "react";
-import { Animated, StyleSheet, View } from "react-native";
-import Svg, { Path } from "react-native-svg";
+import { Animated, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import Svg, { G, Path } from "react-native-svg";
 import { colors } from "@/theme";
+import { LETTERS, O_RIGHT, TRACKS, WORDMARK_RATIO, WORDMARK_VIEWBOX } from "./logoPaths";
 
-const WORDMARK = "TRAWOS";
-
-const GRID = 104; // source design's coordinate grid — all offsets below are in this space
-const DURATION_MS = 1100; // "roughly one second of build" per the source design's own copy
+const DURATION_MS = 1100;
 
 interface LogoMarkProps {
   /**
    * Plays the one-shot build-in once on mount and holds its settled state.
-   * false (default) renders the settled mark directly, no animation — use
+   * false (default) renders the settled logo directly, no animation — use
    * for anything that isn't a genuine once-per-session moment.
    */
   animated?: boolean;
+  /** Height of the logo; the width follows (about 4.1 times the height). */
   size?: number;
-  /** Bar color — pass colors.textOnDark on a dark panel (e.g. the login
-   * hero), defaults to colors.textPrimary for light backgrounds. */
+  /** Colour of the dark parts — pass colors.textOnDark on a dark panel,
+   * defaults to colors.textPrimary for light backgrounds. */
   barColor?: string;
-  /** Stem colour. Defaults to the mid lime-green (`colors.limeMid`),
-   * which reads on both the pale background and the lime hero. */
+  /** Colour of the right track and the right half of the "o". */
   accentColor?: string;
+  style?: StyleProp<ViewStyle>;
 }
 
 /**
- * The Trawos "Slant T" mark: a top bar and an orange stem leaning under it, the stem wiped into view
- * top-to-bottom (T for Trawos, "Track Work Status"; replaced the Inzivo "Z-gate" on 16 Dec 2026, same 16–88 box).
+ * The full "Trawos" logo: the T is two pairs of parallel tracks meeting in one stem, the "o" is a circle split in two
+ * (replaced the "Slant T" on 17 Dec 2026). The T is the first letter, so never put the typed name beside it.
  * Same shapes as the web's components/Logo.tsx.
  *
- * Animation technique deliberately avoids animating SVG geometry (this
- * codebase has no precedent for it, and react-native-svg's clip-path
- * animation is a known-flaky combination on Fabric): bars are plain Views
- * animated via transform/opacity (native driver), and the diagonal wipe is
- * a plain View height reveal (`overflow: 'hidden'`) wrapping a static SVG
- * path — the same category of animation (Animated.Value + non-native-driver
- * layout property) already proven in SlideToConfirmTrack.tsx.
+ * Animation technique deliberately avoids animating SVG geometry (react-native-svg's clip-path animation is a
+ * known-flaky combination on Fabric): each track is a static SVG inside a plain View whose height grows
+ * (`overflow: 'hidden'`, non-native driver, as in SlideToConfirmTrack.tsx), and the letters fade in with
+ * opacity/transform on the native driver.
  */
 export function LogoMark({
   animated = false,
-  size = 96,
+  size = 32,
   barColor = colors.textPrimary,
-  accentColor = colors.limeMid,
+  accentColor = colors.primary,
+  style,
 }: LogoMarkProps) {
-  const unit = size / GRID;
+  const width = size * WORDMARK_RATIO;
   const progress = useRef(new Animated.Value(animated ? 0 : 1)).current;
   const wipeProgress = useRef(new Animated.Value(animated ? 0 : 1)).current;
 
@@ -56,69 +53,45 @@ export function LogoMark({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [animated]);
 
-  const topTranslateX = progress.interpolate({
-    inputRange: [0, 0.25],
-    outputRange: [-70 * unit, 0],
-    extrapolate: "clamp",
-  });
-  const topOpacity = progress.interpolate({ inputRange: [0, 0.25], outputRange: [0, 1], extrapolate: "clamp" });
-
-  const wipeHeight = wipeProgress.interpolate({
-    inputRange: [0.2, 0.55],
-    outputRange: [0, size],
-    extrapolate: "clamp",
-  });
-
-  const wordOpacity = progress.interpolate({ inputRange: [0.6, 0.85], outputRange: [0, 1], extrapolate: "clamp" });
-  const wordTranslateY = progress.interpolate({
-    inputRange: [0.6, 0.85],
-    outputRange: [9 * unit, 0],
+  const leftHeight = wipeProgress.interpolate({ inputRange: [0, 0.35], outputRange: [0, size], extrapolate: "clamp" });
+  const rightHeight = wipeProgress.interpolate({ inputRange: [0.2, 0.55], outputRange: [0, size], extrapolate: "clamp" });
+  const lettersOpacity = progress.interpolate({ inputRange: [0.5, 0.8], outputRange: [0, 1], extrapolate: "clamp" });
+  const lettersTranslateY = progress.interpolate({
+    inputRange: [0.5, 0.8],
+    outputRange: [size * 0.1, 0],
     extrapolate: "clamp",
   });
 
   return (
-    <View style={styles.row}>
-      <View style={{ width: size, height: size }}>
-        <Animated.View
-          style={[
-            styles.bar,
-            {
-              left: 16 * unit,
-              top: 16 * unit,
-              width: 72 * unit,
-              height: 14 * unit,
-              backgroundColor: barColor,
-              opacity: topOpacity,
-              transform: [{ translateX: topTranslateX }],
-            },
-          ]}
-        />
-        <Animated.View style={[styles.wipe, { width: size, height: wipeHeight }]}>
-          <Svg width={size} height={size} viewBox={`0 0 ${GRID} ${GRID}`} fill="none">
-            <Path d="M62 30 L50 88 H36 L48 30 Z" fill={accentColor} />
-          </Svg>
-        </Animated.View>
-      </View>
-      <Animated.Text
-        style={[
-          styles.word,
-          {
-            color: barColor,
-            fontSize: size * 0.42,
-            opacity: wordOpacity,
-            transform: [{ translateY: wordTranslateY }],
-          },
-        ]}
+    <View style={[{ width, height: size }, style]} accessible accessibilityRole="image" accessibilityLabel="Trawos">
+      <Animated.View style={[styles.layer, { width, height: leftHeight }]}>
+        <Svg width={width} height={size} viewBox={WORDMARK_VIEWBOX} fill="none">
+          <Path d={TRACKS.left} fill={barColor} />
+        </Svg>
+      </Animated.View>
+      <Animated.View style={[styles.layer, { width, height: rightHeight }]}>
+        <Svg width={width} height={size} viewBox={WORDMARK_VIEWBOX} fill="none">
+          <Path d={TRACKS.right} fill={accentColor} />
+        </Svg>
+      </Animated.View>
+      <Animated.View
+        style={[styles.layer, { width, height: size, opacity: lettersOpacity, transform: [{ translateY: lettersTranslateY }] }]}
       >
-        {WORDMARK}
-      </Animated.Text>
+        <Svg width={width} height={size} viewBox={WORDMARK_VIEWBOX} fill="none">
+          {LETTERS.map((letter) => (
+            <G key={letter.x} x={letter.x}>
+              <Path d={letter.d} fill={barColor} />
+            </G>
+          ))}
+          <G x={O_RIGHT.x}>
+            <Path d={O_RIGHT.d} fill={accentColor} />
+          </G>
+        </Svg>
+      </Animated.View>
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 10 },
-  bar: { position: "absolute" },
-  wipe: { position: "absolute", top: 0, left: 0, overflow: "hidden" },
-  word: { fontWeight: "800", letterSpacing: -0.5 },
+  layer: { position: "absolute", top: 0, left: 0, overflow: "hidden" },
 });

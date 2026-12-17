@@ -10,7 +10,7 @@ export const fontFamilies = {
   bold: "Inter_700Bold",
   /** Space Grotesk Medium — secondary display text. */
   display500: "SpaceGrotesk_500Medium",
-  /** Space Grotesk Bold — titles, timers, stat values, the TRAWOS wordmark. */
+  /** Space Grotesk Bold — titles, timers, stat values. */
   display700: "SpaceGrotesk_700Bold",
 } as const;
 
@@ -64,8 +64,6 @@ export const typography = {
   button: { fontSize: 16, fontWeight: "600" as const, fontFamily: fontFamilies.semiBold },
   /** Accent text link ("History", "Forgot PIN?"): 13/500, colour accentText. */
   link: { fontSize: 13, fontWeight: "500" as const, fontFamily: fontFamilies.medium },
-  /** TRAWOS wordmark: Space Grotesk 15/700, +2 tracking. */
-  wordmark: { fontSize: 15, fontWeight: "700" as const, fontFamily: fontFamilies.display700, letterSpacing: 2 },
 };
 
 /**
