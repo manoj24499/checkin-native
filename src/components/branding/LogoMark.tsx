@@ -4,7 +4,14 @@ import Svg, { G, Path } from "react-native-svg";
 import { colors } from "@/theme";
 import { LETTERS, O_RIGHT, TRACKS, WORDMARK_RATIO, WORDMARK_VIEWBOX } from "./logoPaths";
 
+<<<<<<< HEAD
+const WORDMARK = "TRAWOS";
+
+const GRID = 104; // source design's coordinate grid — all offsets below are in this space
+const DURATION_MS = 1100; // "roughly one second of build" per the source design's own copy
+=======
 const DURATION_MS = 1100;
+>>>>>>> 95a7bb266159d9ad7939d7b925bcd844a32c36f2
 
 interface LogoMarkProps {
   /**
@@ -24,9 +31,15 @@ interface LogoMarkProps {
 }
 
 /**
+<<<<<<< HEAD
+ * The Trawos "Z-gate" mark: a top bar, a bottom bar, and a lime-green diagonal
+ * stroke between them, wiped into view top-to-bottom. Imported from the
+ * "Trawos Z-gate — Animated" Claude Design project.
+=======
  * The full "Trawos" logo: the T is two pairs of parallel tracks meeting in one stem, the "o" is a circle split in two
  * (replaced the "Slant T" on 17 Dec 2026). The T is the first letter, so never put the typed name beside it.
  * Same shapes as the web's components/Logo.tsx.
+>>>>>>> 95a7bb266159d9ad7939d7b925bcd844a32c36f2
  *
  * Animation technique deliberately avoids animating SVG geometry (react-native-svg's clip-path animation is a
  * known-flaky combination on Fabric): each track is a static SVG inside a plain View whose height grows
