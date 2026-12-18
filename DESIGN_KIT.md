@@ -67,7 +67,10 @@ marked **new**.
 | **new** `cardTitle` | Inter 600, 15 — "Leave left this year" |
 | **new** `button` | Inter 600, 16 |
 | **new** `link` | Inter 500, 13 — accent links |
+<<<<<<< HEAD
 | **new** `wordmark` | Space Grotesk 700, 15, ls 2 — "TRAWOS" |
+=======
+>>>>>>> 95a7bb266159d9ad7939d7b925bcd844a32c36f2
 | `body` / `bodyStrong` / `caption` / `label` | Inter 15/400, 15/600, 13/400, 13/600 |
 
 `fontFamilies` (**new**): `regular`, `medium`, `semiBold`, `bold` (Inter), `display500` (`SpaceGrotesk_500Medium`),
@@ -110,7 +113,7 @@ hero 28, sheet 28, button 27.
   ```
 - **`useReducedMotion()`** (**new**) → boolean. **`useLoop({ duration, pingPong?, delay?, easing?, enabled?, restValue? })`** (**new**) → looping 0..1 `Animated.Value` (native driver; static under reduced motion). Pass a *stable* easing (`loopEasing.sineInOut | easeOut | linear`).
 - **`PulseRing`** (**new**) `{ size, color?=#FF8A2B, variant?: "fill"|"ring", scaleTo?=2.6, opacityFrom?=0.7, duration?=2400, delay?, enabled? }` — put first inside a `position:relative` box of the same size.
-- **`GradientFill`** (**new**) `{ colors?, direction?: "diagonal"|"vertical"|"horizontal", style? }` — View with the orange gradient (logo tile, progress fills, custom chips).
+- **`GradientFill`** (**new**) `{ colors?, direction?: "diagonal"|"vertical"|"horizontal", style? }` — View with the orange gradient (progress fills, custom chips).
 
 ### Surfaces
 - **`Card`** `{ tone?: "default"|"muted"|"lime"|"success"|"warning"|"danger", size?: "lg"|"sm", elevated?, …ViewProps }` — white, 1px border, radius 22 (sm 20), padding 16. (`flat` accepted, no-op.)

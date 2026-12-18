@@ -206,3 +206,23 @@ for `570a1c1`: header, § 12, § 25, § 26. No backend changes after `315fb3c`.
 - **History permission label.** Instead of "Not started", a permission with no paused time shows "Not started yet",
   "Not paused yet" or "Outside work time" (server `notPaused`). The server now adds missed permission pauses itself.
   Files: `src/screens/history/AttendanceHistoryScreen.tsx`, `src/types/attendance.ts`.
+- **Renamed Inzivo → Trawos** ("Track Work Status"): app name in `app.json` and Android `strings.xml` /
+  `settings.gradle`, the TRAWOS wordmark (`BrandLockup`, `LogoMark`), Profile footer, battery-setting hints, docs and
+  comments. Not changed on purpose: Expo slug `checkin-app`, Android package `com.anonymous.checkinapp` (changing it
+  makes a new app on the Play Store), Firebase project `inzivo` in `google-services.json` (it is the real project
+  ID). Still to do by hand: the app icon / splash are the "Z" of Inzivo; a new build is needed for the new name.
+- **New logo: the Trawos "Slant T"** (top bar + orange stem leaning under it), replacing the Inzivo "Z-gate".
+  `src/components/branding/LogoMark.tsx` (bottom bar removed; same build-in animation), `BrandLockup.tsx`
+  (the orange tile now shows the T instead of a tick). Images redrawn at the same sizes and positions:
+  `assets/icon.png`, `favicon.png`, `splash-icon.png`, `android-icon-foreground.png`,
+  `android-icon-monochrome.png` (background unchanged). Needs a new build to show on phones.
+
+## 2026-12-17
+
+- **New Trawos logo**, replacing the "Slant T" of 16 Dec: the T is two pairs of parallel tracks meeting in one stem,
+  and the "o" is a circle split in two. The logo now spells the name, so the typed "TRAWOS" beside it and the orange
+  tile (`BrandTile`) are gone. `src/components/branding/LogoMark.tsx` (full logo, `size` is now its height),
+  `BrandLockup.tsx`, new `logoPaths.ts` (outlines), `src/components/ui/LoadingView.tsx`, `src/theme/typography.ts`
+  (unused `wordmark` style removed), `DESIGN_KIT.md`. Images redrawn at the same sizes: `assets/icon.png`,
+  `favicon.png`, `splash-icon.png`, `android-icon-foreground.png`, `android-icon-monochrome.png` (background
+  unchanged). Master files: `../trawos-logo/`. Needs a new build to show the new icon and splash on phones.

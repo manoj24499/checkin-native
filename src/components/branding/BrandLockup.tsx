@@ -1,18 +1,18 @@
-import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from "react-native";
-import Svg, { Path } from "react-native-svg";
-import { GradientFill } from "@/components/ui";
-import { colors, typography } from "@/theme";
+import { View, type StyleProp, type ViewStyle } from "react-native";
+import { colors } from "@/theme";
+import { LogoMark } from "./LogoMark";
 
-interface BrandTileProps {
-  /** Tile size. Default 36 (Login.dc.html header). */
+interface BrandLockupProps {
+  /** Height of the logo. Default 32 (sign-in header). */
   size?: number;
+  color?: string;
   style?: StyleProp<ViewStyle>;
 }
 
-/** The redesign's logo tile: orange gradient rounded square with a dark tick (Login.dc.html header). */
-export function BrandTile({ size = 36, style }: BrandTileProps) {
-  const glyph = Math.round(size * 0.56);
+/** The "Trawos" logo as a screen header (sign-in and app-locked screens). */
+export function BrandLockup({ size = 32, color = colors.ink, style }: BrandLockupProps) {
   return (
+<<<<<<< HEAD
     <GradientFill
       style={[{ width: size, height: size, borderRadius: Math.round(size / 3), alignItems: "center", justifyContent: "center" }, style]}
     >
@@ -29,11 +29,10 @@ export function BrandLockup({ size = 36, color = colors.ink, style }: BrandTileP
     <View style={[styles.row, style]} accessibilityRole="header" accessibilityLabel="Trawos">
       <BrandTile size={size} />
       <Text style={[styles.word, { color }]}>TRAWOS</Text>
+=======
+    <View style={style} accessibilityRole="header">
+      <LogoMark size={size} barColor={color} />
+>>>>>>> 95a7bb266159d9ad7939d7b925bcd844a32c36f2
     </View>
   );
 }
-
-const styles = StyleSheet.create({
-  row: { flexDirection: "row", alignItems: "center", gap: 10 },
-  word: { ...typography.wordmark },
-});
