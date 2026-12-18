@@ -1,6 +1,6 @@
 {
   "expo": {
-    "name": "Inzivo",
+    "name": "Trawos",
     "slug": "checkin-app",
     "owner": "zoriah07",
     "version": "1.0.0",
@@ -13,7 +13,7 @@
       "backgroundColor": "#0A0A0A"
     },
     "ios": {
-      "bundleIdentifier": "com.inzivo.checkin",
+      "bundleIdentifier": "com.trawos.checkin",
       "supportsTablet": false,
       "buildNumber": "1",
       "infoPlist": {

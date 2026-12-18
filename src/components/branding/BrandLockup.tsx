@@ -23,12 +23,12 @@ export function BrandTile({ size = 36, style }: BrandTileProps) {
   );
 }
 
-/** Tile + "INZIVO" wordmark (Space Grotesk 15/700, +2 tracking). */
+/** Tile + "TRAWOS" wordmark (Space Grotesk 15/700, +2 tracking). */
 export function BrandLockup({ size = 36, color = colors.ink, style }: BrandTileProps & { color?: string }) {
   return (
-    <View style={[styles.row, style]} accessibilityRole="header" accessibilityLabel="Inzivo">
+    <View style={[styles.row, style]} accessibilityRole="header" accessibilityLabel="Trawos">
       <BrandTile size={size} />
-      <Text style={[styles.word, { color }]}>INZIVO</Text>
+      <Text style={[styles.word, { color }]}>TRAWOS</Text>
     </View>
   );
 }

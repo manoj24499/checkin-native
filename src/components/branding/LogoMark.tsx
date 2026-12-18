@@ -3,7 +3,7 @@ import { Animated, StyleSheet, View } from "react-native";
 import Svg, { Path } from "react-native-svg";
 import { colors } from "@/theme";
 
-const WORDMARK = "INZIVO";
+const WORDMARK = "TRAWOS";
 
 const GRID = 104; // source design's coordinate grid — all offsets below are in this space
 const DURATION_MS = 1100; // "roughly one second of build" per the source design's own copy
@@ -25,9 +25,9 @@ interface LogoMarkProps {
 }
 
 /**
- * The Inzivo "Z-gate" mark: a top bar, a bottom bar, and a lime-green diagonal
+ * The Trawos "Z-gate" mark: a top bar, a bottom bar, and a lime-green diagonal
  * stroke between them, wiped into view top-to-bottom. Imported from the
- * "Inzivo Z-gate — Animated" Claude Design project.
+ * "Trawos Z-gate — Animated" Claude Design project.
  *
  * Animation technique deliberately avoids animating SVG geometry (this
  * codebase has no precedent for it, and react-native-svg's clip-path
