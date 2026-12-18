@@ -13,7 +13,7 @@
       "backgroundColor": "#0A0A0A"
     },
     "ios": {
-      "bundleIdentifier": "com.inzivo.checkin",
+      "bundleIdentifier": "com.a2m8ai.trawos",
       "supportsTablet": false,
       "buildNumber": "1",
       "infoPlist": {
@@ -32,7 +32,7 @@
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
       "predictiveBackGestureEnabled": false,
-      "package": "com.anonymous.checkinapp",
+      "package": "com.a2m8ai.trawos",
       "googleServicesFile": "./google-services.json",
       "permissions": [
         "android.permission.ACCESS_COARSE_LOCATION",
