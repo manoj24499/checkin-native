@@ -281,7 +281,7 @@ export async function cancelOfflineItem(clientId: string, opts?: { liveLocationE
     const stillLocal = isLocalSessionId(resume.attendanceId);
     const checkInStillQueued = getItems().some((i) => localSessionIdFor(i.clientId) === resume.attendanceId);
     if (!stillLocal || checkInStillQueued) {
-      await startLocationTracking(resume.attendanceId, resume.checkedInAt).catch(() => {});
+      await startLocationTracking(resume.attendanceId, resume.checkedInAt, { interactive: false }).catch(() => {});
     }
   }
 }

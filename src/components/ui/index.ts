@@ -13,6 +13,7 @@ export { Toggle } from "./Toggle";
 export { BottomSheet } from "./BottomSheet";
 export { IssueDialog } from "./IssueDialog";
 export { TrackingReadinessSheet } from "./TrackingReadinessSheet";
+export { LocationDisclosureSheet } from "./LocationDisclosureSheet";
 
 // Building blocks.
 export { Icon, renderIcon } from "./Icon";

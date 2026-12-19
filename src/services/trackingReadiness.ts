@@ -3,8 +3,10 @@ import * as Location from "expo-location";
 import * as Battery from "expo-battery";
 import * as IntentLauncher from "expo-intent-launcher";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import { confirmLocationDisclosure } from "@/store/locationDisclosureStore";
 
-const PACKAGE_NAME = "com.anonymous.checkinapp";
+// Must match android.package in app.json, or the battery-settings shortcut opens for the wrong app.
+const PACKAGE_NAME = "com.a2m8ai.trawos";
 
 export interface TrackingReadiness {
   /** Location while the app is open. */
@@ -71,6 +73,8 @@ export async function shouldPromptBatteryExemption(): Promise<boolean> {
 
 /** Asks for "Allow all the time"; if the system won't show its prompt any more, opens the app's settings page. */
 export async function requestAlwaysLocation(): Promise<void> {
+  // Google Play's background-location disclosure comes first; "Not now" leaves everything as it is.
+  if (!(await confirmLocationDisclosure())) return;
   // After a failed start the system's "granted" can't be trusted and it won't show a prompt anyway: go to Settings.
   if (!startFailed) {
     const fg = await Location.requestForegroundPermissionsAsync();

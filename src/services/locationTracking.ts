@@ -5,6 +5,7 @@ import { AppState } from "react-native";
 import { locationService } from "@/api/services";
 import { markTrackingStartFailed, clearTrackingStartFailed, checkTrackingReadiness } from "@/services/trackingReadiness";
 import { useAttendanceSessionStore } from "@/store/attendanceSessionStore";
+import { confirmLocationDisclosure } from "@/store/locationDisclosureStore";
 
 export const LOCATION_TRACKING_TASK = "checkin-location-tracking";
 
@@ -350,11 +351,22 @@ TaskManager.defineTask(LOCATION_TRACKING_TASK, async ({ data, error }) => {
  * re-triggers this very function on the next foreground event, becoming a
  * self-sustaining flicker loop instead of a one-off check.
  */
-export async function requestLocationPermissions(): Promise<{
+export async function requestLocationPermissions({ interactive = true }: { interactive?: boolean } = {}): Promise<{
   foreground: boolean;
   background: boolean;
 }> {
   let foreground = await Location.getForegroundPermissionsAsync();
+  let background = await Location.getBackgroundPermissionsAsync();
+  if (foreground.status === "granted" && background.status === "granted") {
+    return { foreground: true, background: true };
+  }
+  // Google Play requires our own explanation before Android's prompt. Declined: ask Android for nothing and carry
+  // on with whatever was already allowed.
+  // Background callers (health check, app start) never pop it up on their own: they only use what's allowed.
+  if (!interactive || !(await confirmLocationDisclosure())) {
+    return { foreground: foreground.status === "granted", background: false };
+  }
+
   if (foreground.status !== "granted") {
     foreground = await Location.requestForegroundPermissionsAsync();
   }
@@ -362,7 +374,6 @@ export async function requestLocationPermissions(): Promise<{
     return { foreground: false, background: false };
   }
 
-  let background = await Location.getBackgroundPermissionsAsync();
   if (background.status !== "granted") {
     background = await Location.requestBackgroundPermissionsAsync();
   }
@@ -381,9 +392,13 @@ export async function requestLocationPermissions(): Promise<{
  * `startLocationUpdatesAsync` just throws if it isn't already granted, so
  * permissions must be explicitly requested first on every real device.
  */
-export async function startLocationTracking(attendanceId: string, checkedInAt: string) {
+export async function startLocationTracking(
+  attendanceId: string,
+  checkedInAt: string,
+  { interactive = true }: { interactive?: boolean } = {},
+) {
   lastTrackingStartAt = Date.now();
-  const { foreground, background } = await requestLocationPermissions();
+  const { foreground, background } = await requestLocationPermissions({ interactive });
   if (!foreground) {
     reportStopped("PERMISSION_LOST", attendanceId);
     // Previously threw, caught by the caller and only console.warn'd — the
@@ -505,7 +520,7 @@ export async function checkTrackingHealth(): Promise<void> {
   // The OS stopped the background task. While the app is open, try to start it again by
   // itself; only warn the employee if that fails (permission gone, battery saver, ...).
   if (AppState.currentState === "active" && session.activeAttendanceId && session.checkedInAt) {
-    await startLocationTracking(session.activeAttendanceId, session.checkedInAt);
+    await startLocationTracking(session.activeAttendanceId, session.checkedInAt, { interactive: false });
     if (await isLocationTrackingActive()) return;
   }
 
@@ -529,7 +544,7 @@ export async function reconcileLocationTrackingOnStartup() {
   if (!session.activeAttendanceId || !session.checkedInAt) return;
 
   try {
-    await startLocationTracking(session.activeAttendanceId, session.checkedInAt);
+    await startLocationTracking(session.activeAttendanceId, session.checkedInAt, { interactive: false });
   } catch (error) {
     console.warn("Could not resume location tracking on startup:", error);
     session.stopTracking();

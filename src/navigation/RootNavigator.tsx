@@ -7,7 +7,7 @@ import { checkTrackingHealth, msSinceLocationTrackingStart } from "@/services/lo
 import { shouldPromptBatteryExemption } from "@/services/trackingReadiness";
 import { useTrackingFixStore } from "@/store/trackingFixStore";
 import { useAttendanceSessionStore } from "@/store/attendanceSessionStore";
-import { Screen, Button, IconTile, LoadingView, TrackingReadinessSheet } from "@/components/ui";
+import { Screen, Button, IconTile, LoadingView, TrackingReadinessSheet, LocationDisclosureSheet } from "@/components/ui";
 import { LogoMark } from "@/components/branding/LogoMark";
 import { colors, spacing, typography } from "@/theme";
 import { AuthNavigator } from "./AuthNavigator";
@@ -221,6 +221,7 @@ export function RootNavigator() {
     <View style={styles.fill}>
       <AppTabs />
       <TrackingReadinessSheet />
+      <LocationDisclosureSheet />
       {showLock ? (
         <View style={styles.lockOverlay}>
           <BiometricLockScreen onRetry={requestUnlock} detail={unlockDetail} />

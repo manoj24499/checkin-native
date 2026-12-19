@@ -76,7 +76,7 @@ export function TrackingReadinessSheet() {
       const s = useAttendanceSessionStore.getState();
       if (s.activeAttendanceId && s.checkedInAt) {
         clearTrackingStartFailed();
-        await startLocationTracking(s.activeAttendanceId, s.checkedInAt);
+        await startLocationTracking(s.activeAttendanceId, s.checkedInAt, { interactive: false });
       }
     }
     const next = await checkTrackingReadiness();
@@ -84,7 +84,7 @@ export function TrackingReadinessSheet() {
     // Everything is fine now: make sure tracking is actually running again.
     if (next.ok) {
       const s = useAttendanceSessionStore.getState();
-      if (s.activeAttendanceId && s.checkedInAt) void startLocationTracking(s.activeAttendanceId, s.checkedInAt);
+      if (s.activeAttendanceId && s.checkedInAt) void startLocationTracking(s.activeAttendanceId, s.checkedInAt, { interactive: false });
     }
   }, []);
 
