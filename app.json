@@ -13,11 +13,7 @@
       "backgroundColor": "#0A0A0A"
     },
     "ios": {
-<<<<<<< HEAD
       "bundleIdentifier": "com.a2m8ai.trawos",
-=======
-      "bundleIdentifier": "com.trawos.checkin",
->>>>>>> b4d4974eb9cbf234e54bcbe6d3ab45c3bf9194af
       "supportsTablet": false,
       "buildNumber": "1",
       "infoPlist": {

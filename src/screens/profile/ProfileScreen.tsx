@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Image, Modal, Pressable, StyleSheet, Text, View } from "react-native";
+import { Image, Linking, Modal, Pressable, StyleSheet, Text, View } from "react-native";
 import { useNavigation } from "@react-navigation/native";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import * as Notifications from "expo-notifications";
@@ -55,6 +55,9 @@ const GALLERY_PICK_OPTIONS: ImagePicker.ImagePickerOptions = {
   base64: true,
   allowsEditing: false,
 };
+
+// Public privacy policy on the Trawos website (the same link given to Google Play).
+const PRIVACY_POLICY_URL = "https://trawos.com/privacy";
 
 const WORK_MODE_LABEL: Record<string, string> = {
   OFFICE: "Office",
@@ -392,6 +395,12 @@ export function ProfileScreen() {
             title="Help & report an issue"
             subtitle="Wrong hours, geofence trouble, PIN reset"
             onPress={() => navigation.navigate("ReportIssue")}
+            divider
+          />
+          <LinkRow
+            title="Privacy policy"
+            subtitle="What we collect and why"
+            onPress={() => void Linking.openURL(PRIVACY_POLICY_URL).catch(() => {})}
             divider
           />
         </Card>
